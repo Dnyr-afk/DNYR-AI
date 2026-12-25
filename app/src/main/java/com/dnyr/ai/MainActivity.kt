@@ -152,7 +152,8 @@ class MainActivity : ComponentActivity() {
         return value.startsWith("افتح ") || value.startsWith("شغل ") || value.startsWith("شغّل ") ||
             value.startsWith("روح ") || value.startsWith("اذهب ") || value.startsWith("ارجع") ||
             value.startsWith("رجوع") || value.startsWith("اقرأ الشاشة") || value.startsWith("اقرا الشاشة") ||
-            value.startsWith("محتوى الشاشة") || value.startsWith("اعرض الشاشة") ||
+            value.startsWith("محتوى الشاشة") || value.startsWith("اعرض الشاشة") || value.startsWith("اديني الصلاحيات") ||
+            value.startsWith("اديلك الصلاحيات") || value.startsWith("امنحك الصلاحيات") ||
             value.startsWith("اضغط على ") || value.startsWith("انقر على ") || value.startsWith("اختار ") ||
             value.startsWith("ابحث عن ") || value.startsWith("دور على ") || value.startsWith("اتصل ") ||
             value.startsWith("كلم ") || value.startsWith("open ") || value.startsWith("launch ") ||
