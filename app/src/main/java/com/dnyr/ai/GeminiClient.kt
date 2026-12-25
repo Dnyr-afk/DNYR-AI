@@ -13,7 +13,7 @@ class GeminiClient {
         var connection: HttpURLConnection? = null
         try {
             val contents = JSONArray()
-            history.forEach { (role, text) ->
+            history.dropWhile { it.first != "user" }.forEach { (role, text) ->
                 if (text.isNotBlank()) contents.put(JSONObject()
                     .put("role", if (role == "model") "model" else "user")
                     .put("parts", JSONArray().put(JSONObject().put("text", text))))
@@ -22,13 +22,14 @@ class GeminiClient {
                 .put("parts", JSONArray().put(JSONObject().put("text", prompt))))
             val body = JSONObject().put("contents", contents)
                 .put("generationConfig", JSONObject().put("temperature", 0.65).put("maxOutputTokens", 2048))
-            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + java.net.URLEncoder.encode(apiKey, "UTF-8"))
+            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent")
             connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 15000
                 readTimeout = 45000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("x-goog-api-key", apiKey)
             }
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
