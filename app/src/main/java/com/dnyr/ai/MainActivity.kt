@@ -202,6 +202,16 @@ private fun DnyrApp(
                         Row(Modifier.fillMaxWidth().background(Color(0xFF18232D), RoundedCornerShape(16.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             BasicTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f).padding(8.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), decorationBox = { inner -> if (input.isEmpty()) Text("اكتب سؤالك أو الأمر...", color = Color.Gray); inner() })
                             IconButton(enabled = !busy, onClick = {
+                                try {
+                                    val voiceIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "اتكلم")
+                                    }
+                                    speech.launch(voiceIntent)
+                                } catch (_: Exception) { messages.add(ChatMessage("التعرف على الصوت غير متاح على الجهاز.", false)) }
+                            }) { Icon(Icons.Default.Mic, contentDescription = "إملاء صوتي", tint = Color(0xFF63E6BE)) }
+                            IconButton(enabled = !busy, onClick = {
                                 val q = input.trim()
                                 if (q.isNotEmpty()) {
                                     input = ""; messages.add(ChatMessage(q, true))
