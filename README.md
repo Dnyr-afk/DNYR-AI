@@ -9,6 +9,7 @@ Arabic-first Android developer companion for AI chat, GitHub source editing, loc
 - Local text/code file open, edit, and save through Android Storage Access Framework.
 - GitHub repository listing, directory browsing, file reading, and direct file create/update commits through GitHub Contents API.
 - Termux command bridge: send a user-entered shell command to Termux and receive stdout/stderr and exit code back in DNYR AI.
+- Arabic command normalization: common letter variants (أ/إ/آ, ة, ى) and diacritics are normalized so colloquial requests such as “خش على أول محادثه في الواتساب” reach the local action router rather than falling through to Gemini.
 - Chat-routed explicit device commands: messages beginning with supported action phrases (for example, “افتح انستا”, “افتح واتساب”, “ارجع”, “اقرأ الشاشة”, “اضغط على …”) are sent to the on-device action router instead of being answered as ordinary Gemini chat.
 - Local device actions: launch selected apps, open selected system settings (including Accessibility settings), browser search, camera, and dialer preparation.
 - Optional AccessibilityService: on explicit user request, reads visible accessibility labels locally and can click a visible matching text label. It does not persist or upload screen text. The service must be enabled manually in Android Accessibility settings. Gesture control, arbitrary typing, reliable multi-step automation, and universal app compatibility are not implemented.
