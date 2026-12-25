@@ -297,6 +297,12 @@ private fun has(value: String, vararg terms: String): Boolean {
     }
 }
 
+private fun requiresAiDevicePlan(raw: String): Boolean {
+    val q = normalizeArabic(raw)
+    return listOf("عايزك", "محتاجك", "ممكن", "من فضلك", "وبعدها", "وبعدين",
+        " ثم ", "وابعت", "وارسل", "واكتب", "واضغط", "وبعد كده", "وبعد ذلك").any { it in " $q " }
+}
+
 @Composable
 private fun DnyrApp(
     apiKeySaved: Boolean,
