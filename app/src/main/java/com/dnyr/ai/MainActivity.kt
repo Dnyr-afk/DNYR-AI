@@ -436,7 +436,7 @@ private fun DnyrApp(
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121A22))) {
                             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                                 Text(if (enabled) "خدمة إمكانية الوصول مفعّلة" else "خدمة إمكانية الوصول غير مفعّلة", color = Color(0xFFEAF2F7))
-                                Text("الصلاحية اختيارية. لا تتم مراقبة الأحداث أو تنفيذ نقرات تلقائيًا في هذا الإصدار.", color = Color(0xFF91A4B4), fontSize = 12.sp)
+                                Text("عند طلبك صراحةً، يمكن قراءة النصوص الظاهرة محليًا والضغط على عنصر ظاهر باسمه. لا يتم حفظ محتوى الشاشة أو رفعه. بعض التطبيقات لا تتيح كل عناصرها.", color = Color(0xFF91A4B4), fontSize = 12.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = openAccessibility) { Text("إعدادات الصلاحية") }
                                     OutlinedButton(onClick = { enabled = accessibilityEnabled() }) { Text("تحديث") }
