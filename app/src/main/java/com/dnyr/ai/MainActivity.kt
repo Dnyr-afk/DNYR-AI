@@ -334,7 +334,8 @@ private fun DnyrApp(
                             OutlinedTextField(value = remotePath, onValueChange = { remotePath = it }, modifier = Modifier.fillMaxWidth(), label = { Text("مسار الملف أو المجلد") }, singleLine = true)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Button(enabled = !remoteBusy, onClick = { remoteBusy = true; scope.launch { loadGithubContents(repo.fullName, remotePath, repo.branch).fold(onSuccess = { remoteEntries = it; remoteSha = null; remoteMessage = "تم تحميل المسار" }, onFailure = { remoteMessage = it.message ?: "تعذر التحميل" }); remoteBusy = false } }) { Text("فتح المسار") }
-                                OutlinedButton(onClick = { remotePath = remotePath.substringBeforeLast("/", ""); remoteSha = null }) { Text("المجلد السابق") }
+                                OutlinedButton(onClick = { remotePath = remotePath.substringBeforeLast("/", ""); remoteSha = null }) { Text("السابق") }
+                                OutlinedButton(onClick = { remotePath = "new-file.txt"; remoteSha = null; fileText = ""; fileName = "ملف جديد"; remoteMessage = "اكتب مسار الملف ومحتواه ثم Commit." }) { Text("ملف جديد") }
                             }
                             if (remoteBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
                             if (remoteMessage.isNotBlank()) Text(remoteMessage, color = Color(0xFF91A4B4), fontSize = 11.sp)
