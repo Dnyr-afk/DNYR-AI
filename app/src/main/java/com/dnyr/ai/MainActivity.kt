@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 private data class ChatMessage(val text: String, val fromUser: Boolean)
@@ -76,7 +77,7 @@ class MainActivity : ComponentActivity() {
             DnyrApp(
                 apiKeySaved = secrets.getApiKey().isNotBlank(),
                 saveApiKey = { secrets.saveApiKey(it) },
-                askAi = { prompt, history -> if (isDeviceCommand(prompt)) runCommand(prompt) else gemini.ask(secrets.getApiKey(), prompt, history) },
+                askAi = { prompt, history -> if (looksLikeDeviceTask(prompt) && (requiresAiDevicePlan(prompt) || !isDeviceCommand(prompt))) executeAiDevicePlan(prompt) else if (isDeviceCommand(prompt)) runCommand(prompt) else gemini.ask(secrets.getApiKey(), prompt, history) },
                 githubTokenSaved = secrets.getGitHubToken().isNotBlank(),
                 saveGithubToken = { secrets.saveGitHubToken(it) },
                 loadGithubRepos = { github.repositories(secrets.getGitHubToken()) },
@@ -93,6 +94,37 @@ class MainActivity : ComponentActivity() {
                 writeFile = { uri, content -> contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(content) } ?: error("تعذر فتح الملف للكتابة") }
             )
         }
+    }
+
+
+    private fun looksLikeDeviceTask(raw: String): Boolean {
+        val q = normalizeArabic(raw)
+        return listOf("افتح", "شغل", "روح", "خش", "ادخل", "اضغط", "انقر", "اكتب",
+            "ابعت", "ارسل", "ابعث", "احذف", "انقل", "صور", "التقط", "نزّل", "حمل",
+            "عايزك", "ممكن تفتح", "محتاجك", "نفذ", "نفّذ", "اعمل", "دور على",
+            "ابحث عن", "وبعدها", "وبعدين").any { it in q }
+    }
+
+    private fun requiresAiDevicePlan(raw: String): Boolean {
+        val q = normalizeArabic(raw)
+        return listOf("عايزك", "محتاجك", "ممكن", "من فضلك", "وبعدها", "وبعدين",
+            " ثم ", "وابعت", "وارسل", "واكتب", "واضغط", "وبعد كده", "وبعد ذلك").any { it in " $q " }
+    }
+
+    private suspend fun executeAiDevicePlan(task: String): String {
+        val key = secrets.getApiKey()
+        if (key.isBlank()) return "المهمة محتاجة مفتاح Gemini عشان أحول كلامك لخطوات تنفيذ. أضف المفتاح من الإعدادات."
+        val actions = gemini.planDeviceActions(key, task)
+        if (actions.isEmpty()) return "فهمت إنك عايز أنفذ مهمة على الهاتف، لكن مقدرتش أحولها لخطوات آمنة وواضحة. وضّح التطبيق أو الخطوة الناقصة."
+        val results = mutableListOf<String>()
+        for ((index, action) in actions.withIndex()) {
+            val result = runCommand(action)
+            results.add("${index + 1}. $action — $result")
+            delay(650)
+            if (result.contains("فعّل خدمة") || result.contains("خدمة التحكم غير مفعّلة") ||
+                result.contains("ملقتش عنصرًا") || result.contains("ملقتش تطبيق")) break
+        }
+        return "نتيجة تنفيذ المهمة:\n" + results.joinToString("\n")
     }
 
     private fun runCommand(raw: String): String {
@@ -400,7 +432,7 @@ private fun DnyrApp(
                                 val q = input.trim()
                                 if (q.isNotEmpty()) {
                                     input = ""; messages.add(ChatMessage(q, true))
-                                    if (isDeviceActionRequest(q)) {
+                                    if (isDeviceActionRequest(q) && !requiresAiDevicePlan(q)) {
                                         val result = runLocalCommand(q)
                                         messages.add(ChatMessage(result, false))
                                     } else if (hasApiKey) {
