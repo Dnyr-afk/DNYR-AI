@@ -95,12 +95,25 @@ class MainActivity : ComponentActivity() {
         return try {
             when {
                 has(text, "مساعدة", "help", "تقدر تعمل ايه", "تقدر تتحكم", "التحكم في الهاتف") ->
-                    "أقدر أنفّذ أوامر واضحة من المحادثة: فتح التطبيقات والإعدادات، والرجوع للشاشة السابقة، والانتقال للرئيسية، وفتح الإشعارات والإعدادات السريعة والتطبيقات الأخيرة. أفعال التنقل تحتاج تفعيل خدمة DNYR AI من إعدادات إمكانية الوصول. مش بقرأ الشاشة أو أضغط نيابة عنك في التطبيقات في هذا الإصدار."
+                    "أقدر أنفّذ أوامر واضحة من المحادثة: فتح التطبيقات والإعدادات، والرجوع للشاشة السابقة، والانتقال للرئيسية، وفتح الإشعارات والإعدادات السريعة والتطبيقات الأخيرة. أفعال التنقل تحتاج تفعيل خدمة DNYR AI من إعدادات إمكانية الوصول. أقدر أقرأ النصوص الظاهرة أو أضغط عنصرًا ظاهرًا بالاسم الذي تحدده بعد تفعيل خدمة إمكانية الوصول. القراءة والضغط محليان عند طلبك، ولا أضمن التحكم في كل التطبيقات أو العناصر غير القابلة للوصول."
                 has(text, "ارجع", "رجوع", "للخلف", "back") -> accessibilityAction("back", "تم تنفيذ الرجوع.")
                 has(text, "الرئيسية", "الشاشة الرئيسية", "home") -> accessibilityAction("home", "تم الانتقال للشاشة الرئيسية.")
                 has(text, "الإشعارات", "الاشعارات", "notification shade") -> accessibilityAction("notifications", "تم فتح لوحة الإشعارات.")
                 has(text, "الإعدادات السريعة", "الاعدادات السريعة", "quick settings") -> accessibilityAction("quick_settings", "تم فتح الإعدادات السريعة.")
                 has(text, "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps") -> accessibilityAction("recents", "تم فتح التطبيقات الأخيرة.")
+                has(text, "اقرأ الشاشة", "اقرا الشاشة", "محتوى الشاشة", "اعرض الشاشة") ->
+                    com.dnyr.ai.automation.DnyrAccessibilityService.readVisibleScreen()
+                text.startsWith("اضغط على ") || text.startsWith("انقر على ") || text.startsWith("اختار ") -> {
+                    val target = raw.substringAfter(' ').substringAfter(' ').trim()
+                    if (target.isBlank()) "حدد اسم العنصر اللي عايز تضغط عليه."
+                    else if (com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText(target)) "ضغطت على «$target»."
+                    else "ملقتش عنصرًا ظاهرًا قابلًا للضغط باسم «$target». اطلب «اقرأ الشاشة» للتأكد من النص الظاهر."
+                }
+                has(text, "ادخل الحالات", "افتح الحالات", "الحالات", "التحديثات") -> {
+                    val ok = com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("الحالات") ||
+                        com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("التحديثات")
+                    if (ok) "تم الضغط على تبويب الحالات/التحديثات." else "مش لاقي تبويب الحالات ظاهرًا. افتح التطبيق أولًا واطلب «اقرأ الشاشة»."
+                }
                 has(text, "الإعدادات", "الاعدادات", "settings") -> launch(Intent(Settings.ACTION_SETTINGS), "تم فتح الإعدادات.")
                 has(text, "الواي فاي", "wifi", "wi-fi") -> launch(Intent(Settings.ACTION_WIFI_SETTINGS), "فتحت إعدادات Wi-Fi.")
                 has(text, "البلوتوث", "bluetooth") -> launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "فتحت إعدادات Bluetooth.")
