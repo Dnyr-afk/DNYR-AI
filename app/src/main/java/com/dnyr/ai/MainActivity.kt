@@ -297,8 +297,8 @@ private fun DnyrApp(
                             } }
                             Text("المحرر: $fileName", color = Color(0xFF63E6BE), fontSize = 11.sp)
                             BasicTextField(value = fileText, onValueChange = { fileText = it }, modifier = Modifier.fillMaxWidth().weight(1f).background(Color(0xFF121A22), RoundedCornerShape(10.dp)).padding(10.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp))
-                            Button(enabled = !remoteBusy && remotePath.isNotBlank() && remoteSha != null, onClick = { remoteBusy = true; scope.launch { writeGithubFile(repo.fullName, remotePath, repo.branch, fileText, remoteSha, "Update $remotePath via DNYR AI").fold(onSuccess = { remoteSha = it; remoteMessage = "تم إنشاء Commit بنجاح." }, onFailure = { remoteMessage = it.message ?: "فشل الرفع" }); remoteBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("Commit التعديلات إلى GitHub") }
-                            Text("حاليًا تعديل الملفات الموجودة فقط؛ إنشاء ملف جديد غير متاح بعد.", color = Color.Gray, fontSize = 10.sp)
+                            Button(enabled = !remoteBusy && remotePath.isNotBlank(), onClick = { remoteBusy = true; scope.launch { writeGithubFile(repo.fullName, remotePath, repo.branch, fileText, remoteSha, "Update $remotePath via DNYR AI").fold(onSuccess = { remoteSha = it; remoteMessage = "تم إنشاء Commit بنجاح." }, onFailure = { remoteMessage = it.message ?: "فشل الرفع" }); remoteBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text(if (remoteSha == null) "إنشاء ملف / Commit جديد" else "Commit التعديلات إلى GitHub") }
+                            Text("لو المسار جديد سيُنشأ الملف؛ ولو موجود سيُحدّث باستخدام SHA الحالي. تأكد من المسار قبل الرفع.", color = Color.Gray, fontSize = 10.sp)
                         }
                     }
                     "Terminal" -> {
