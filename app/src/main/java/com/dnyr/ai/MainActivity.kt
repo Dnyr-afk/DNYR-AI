@@ -163,6 +163,11 @@ class MainActivity : ComponentActivity() {
                 has(text, "تيليجرام", "telegram") -> openApp(listOf("org.telegram.messenger"), "تيليجرام")
                 has(text, "فيسبوك", "facebook") -> openApp(listOf("com.facebook.katana"), "فيسبوك")
                 has(text, "انستا", "انستجرام", "إنستجرام", "instagram") -> openApp(listOf("com.instagram.android"), "إنستجرام")
+                text.startsWith("افتح ") || text.startsWith("شغل ") || text.startsWith("روح ") || text.startsWith("خش ") || text.startsWith("ادخل على ") -> {
+                    val appName = raw.substringAfter(' ').trim()
+                    if (appName.isBlank()) "اكتب اسم التطبيق."
+                    else openAppByName(appName)
+                }
                 text.startsWith("اتصل ") || text.startsWith("كلم ") -> {
                     val number = raw.substringAfter(' ').trim().replace(" ", "")
                     if (number.isBlank()) "اكتب رقم الهاتف بعد كلمة اتصل."
@@ -211,6 +216,21 @@ private fun has(value: String, vararg terms: String): Boolean {
         }
         return "$label مش متثبت على الجهاز."
     }
+    private fun openAppByName(requestedName: String): String {
+        val wanted = normalizeArabic(requestedName)
+            .removePrefix("تطبيق ").removePrefix("برنامج ").trim()
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val matches = packageManager.queryIntentActivities(launcher, 0)
+        val best = matches.firstOrNull { info ->
+            val label = normalizeArabic(info.loadLabel(packageManager).toString())
+            label == wanted || label.contains(wanted) || wanted.contains(label)
+        }
+        val packageName = best?.activityInfo?.packageName
+        val launchIntent = packageName?.let { packageManager.getLaunchIntentForPackage(it) }
+        return if (launchIntent != null) launch(launchIntent, "فتحت تطبيق ${best.loadLabel(packageManager)}.")
+        else "ملقتش تطبيق مثبت باسم «$requestedName». جرّب الاسم الظاهر تحت أيقونته."
+    }
+
     private fun runTermuxCommand(command: String): String {
         if (command.isBlank()) return "اكتب أمرًا أولًا."
         return try {
@@ -539,7 +559,7 @@ private fun isDeviceActionRequest(raw: String): Boolean {
     val q = normalizeArabic(raw)
     val actionPrefixes = listOf(
         "افتح", "فتح", "شغل", "روح", "اذهب", "خش", "ادخل", "ارجع", "رجوع",
-        "اضغط", "انقر", "اختار", "اقرا الشاشه", "اقرا لي الشاشه", "اعرض الشاشه",
+        "اضغط", "انقر", "اختار", "اكتب", "اقرا الشاشه", "اقرا لي الشاشه", "اعرض الشاشه",
         "محتوي الشاشه", "اتصل", "كلم", "ابحث عن", "دور علي", "اسحب", "مرر",
         "افتح الاشعارات", "افتح التطبيقات الاخيره", "go back", "go home", "open ", "launch "
     )
