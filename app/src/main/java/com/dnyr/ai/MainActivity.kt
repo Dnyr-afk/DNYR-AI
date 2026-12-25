@@ -32,6 +32,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -220,6 +221,7 @@ private fun DnyrApp(
     var status by remember { mutableStateOf("جاهز") }
     val messages = remember { mutableStateListOf(ChatMessage("أهلًا! أنا DNYR AI. أضف مفتاح Gemini من الإعدادات لتفعيل المحادثة الذكية، أو استخدم الأوامر المحلية.", false)) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) try {
             fileText = readFile(uri)
@@ -260,7 +262,7 @@ private fun DnyrApp(
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                    listOf("المحادثة", "المشاريع", "Terminal", "GitHub", "الجهاز", "الإعدادات").forEach { item ->
+                    listOf("المحادثة", "المشاريع", "المونتاج", "Terminal", "GitHub", "الجهاز", "الإعدادات").forEach { item ->
                         FilterChip(
                             selected = tab == item,
                             onClick = { tab = item },
@@ -337,6 +339,20 @@ private fun DnyrApp(
                         Text(fileName, color = Color(0xFF63E6BE), fontSize = 12.sp)
                         Spacer(Modifier.height(8.dp))
                         BasicTextField(value = fileText, onValueChange = { fileText = it }, modifier = Modifier.fillMaxSize().weight(1f).background(Color(0xFF121A22), RoundedCornerShape(12.dp)).padding(12.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFFEAF2F7), fontSize = 13.sp))
+                    }
+                    "المونتاج" -> {
+                        Text("DNYR Video Studio", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("قص وتصدير الفيديو محليًا على الهاتف بدون رفع ملفاتك إلى الإنترنت.", color = Color(0xFF91A4B4), fontSize = 12.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121A22))) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                Text("Video Cutter", color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)
+                                Text("اختيار فيديو، تحديد وقت البداية والنهاية بالثواني، ثم تصدير MP4 مع الحفاظ على ترميز الصوت والصورة الأصلي.", color = Color(0xFFEAF2F7), fontSize = 13.sp)
+                                Spacer(Modifier.height(10.dp))
+                                Button(onClick = { context.startActivity(Intent(context, VideoEditorActivity::class.java)) }, modifier = Modifier.fillMaxWidth()) { Text("فتح محرر الفيديو") }
+                            }
+                        }
+                        Text("الإصدار الحالي يدعم القص والتصدير الأساسي فقط. لا يدعم بعد إضافة موسيقى منفصلة أو ترجمة تلقائية أو مؤثرات وانتقالات أو Timeline متعدد الطبقات.", color = Color(0xFFFFC078), fontSize = 12.sp)
                     }
                     "GitHub" -> {
                         Text("GitHub Code Workspace", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
