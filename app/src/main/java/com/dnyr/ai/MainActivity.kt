@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
 import android.text.TextUtils
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,8 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,32 +29,33 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
-    private var speaker: TextToSpeech? = null
+    private lateinit var secrets: SecretStore
+    private lateinit var gemini: GeminiClient
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        speaker = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) speaker?.language = Locale("ar")
-        }
+        secrets = SecretStore(this)
+        gemini = GeminiClient()
         setContent {
-            DnyrHome(
+            DnyrApp(
+                apiKeySaved = secrets.getApiKey().isNotBlank(),
+                saveApiKey = { secrets.saveApiKey(it) },
+                askAi = { prompt, history -> gemini.ask(secrets.getApiKey(), prompt, history) },
+                openAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 accessibilityEnabled = { isAccessibilityServiceEnabled(this, ComponentName(this, com.dnyr.ai.automation.DnyrAccessibilityService::class.java)) },
-                openAccessibilitySettings = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                onCommand = ::runCommand,
-                onSpeak = { speaker?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "dnyr-response") }
+                runLocalCommand = ::runCommand,
+                openTermux = ::openTermux,
+                readFile = { uri -> contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty() },
+                writeFile = { uri, content -> contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(content) } ?: error("تعذر فتح الملف للكتابة") }
             )
         }
-    }
-
-    override fun onDestroy() {
-        speaker?.stop()
-        speaker?.shutdown()
-        super.onDestroy()
     }
 
     private fun runCommand(raw: String): String {
@@ -65,23 +64,15 @@ class MainActivity : ComponentActivity() {
         return try {
             when {
                 has(text, "مساعدة", "help", "تقدر تعمل ايه") ->
-                    "أنا DNYR AI. أقدر أفتح تطبيقاتك وصفحات إعدادات أندرويد، أبدأ بحثًا على الويب، وأجهز رقمًا في شاشة الاتصال. جرّب: افتح واتساب، افتح يوتيوب، افتح البلوتوث، أو ابحث عن الطقس."
-                has(text, "الإعدادات", "الاعدادات", "settings") ->
-                    launch(Intent(Settings.ACTION_SETTINGS), "تم فتح الإعدادات.")
-                has(text, "الواي فاي", "wifi", "wi-fi") ->
-                    launch(Intent(Settings.ACTION_WIFI_SETTINGS), "فتحت إعدادات Wi‑Fi.")
-                has(text, "البلوتوث", "bluetooth") ->
-                    launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "فتحت إعدادات Bluetooth.")
-                has(text, "الشاشة", "display") ->
-                    launch(Intent(Settings.ACTION_DISPLAY_SETTINGS), "فتحت إعدادات الشاشة.")
-                has(text, "الصوت", "sound") ->
-                    launch(Intent(Settings.ACTION_SOUND_SETTINGS), "فتحت إعدادات الصوت.")
-                has(text, "البطارية", "battery") ->
-                    launch(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), "فتحت إعدادات البطارية.")
-                has(text, "الكاميرا", "camera") ->
-                    launch(Intent("android.media.action.IMAGE_CAPTURE"), "تم فتح الكاميرا.")
-                has(text, "المتصفح", "الإنترنت", "الانترنت", "browser") ->
-                    launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")), "تم فتح المتصفح.")
+                    "أقدر أفتح التطبيقات وإعدادات أندرويد، أبحث على الويب، وأجهز رقمًا في شاشة الاتصال. للمحادثة الذكية أضف مفتاح Gemini من الإعدادات."
+                has(text, "الإعدادات", "الاعدادات", "settings") -> launch(Intent(Settings.ACTION_SETTINGS), "تم فتح الإعدادات.")
+                has(text, "الواي فاي", "wifi", "wi-fi") -> launch(Intent(Settings.ACTION_WIFI_SETTINGS), "فتحت إعدادات Wi-Fi.")
+                has(text, "البلوتوث", "bluetooth") -> launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "فتحت إعدادات Bluetooth.")
+                has(text, "الشاشة", "display") -> launch(Intent(Settings.ACTION_DISPLAY_SETTINGS), "فتحت إعدادات الشاشة.")
+                has(text, "الصوت", "sound") -> launch(Intent(Settings.ACTION_SOUND_SETTINGS), "فتحت إعدادات الصوت.")
+                has(text, "البطارية", "battery") -> launch(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), "فتحت إعدادات البطارية.")
+                has(text, "الكاميرا", "camera") -> launch(Intent("android.media.action.IMAGE_CAPTURE"), "تم فتح الكاميرا.")
+                has(text, "المتصفح", "الإنترنت", "الانترنت", "browser") -> launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")), "تم فتح المتصفح.")
                 has(text, "يوتيوب", "youtube") -> openApp(listOf("com.google.android.youtube"), "يوتيوب")
                 has(text, "واتساب", "whatsapp") -> openApp(listOf("com.whatsapp", "com.whatsapp.w4b"), "واتساب")
                 has(text, "تيليجرام", "telegram") -> openApp(listOf("org.telegram.messenger"), "تيليجرام")
@@ -96,164 +87,171 @@ class MainActivity : ComponentActivity() {
                     val query = raw.substringAfter(' ').substringAfter(' ').trim()
                     launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))), "بدأت البحث عن: $query")
                 }
-                else -> "مش لاقي أمر مطابق لـ «$raw». اكتب «مساعدة» لعرض الأوامر المتاحة."
+                else -> "مش لاقي أمر مطابق لـ «$raw». افتح تبويب المحادثة للذكاء الاصطناعي أو اكتب «مساعدة»."
             }
-        } catch (_: Exception) {
-            "تعذر تنفيذ الأمر. تأكد إن التطبيق موجود وجرب تاني."
-        }
+        } catch (_: Exception) { "تعذر تنفيذ الأمر. تأكد إن التطبيق موجود وجرب تاني." }
     }
 
     private fun has(value: String, vararg terms: String) = terms.any(value::contains)
-
     private fun launch(intent: Intent, success: String): String {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try {
-            startActivity(intent)
-            "$success أندرويد استقبل طلب الفتح."
-        } catch (_: ActivityNotFoundException) {
-            "مش لاقي تطبيق مناسب لتنفيذ الأمر."
-        }
+        return try { startActivity(intent); success } catch (_: ActivityNotFoundException) { "مش لاقي تطبيق مناسب لتنفيذ الأمر." }
     }
-
     private fun openApp(packages: List<String>, label: String): String {
-        for (packageName in packages) {
-            val intent = packageManager.getLaunchIntentForPackage(packageName)
-            if (intent != null) return launch(intent, "تم فتح $label.")
+        packages.forEach { packageName ->
+            packageManager.getLaunchIntentForPackage(packageName)?.let { return launch(it, "تم فتح $label.") }
         }
         return "$label مش متثبت على الجهاز."
+    }
+    private fun openTermux() {
+        val intent = packageManager.getLaunchIntentForPackage("com.termux")
+        if (intent != null) startActivity(intent)
+        else startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/termux/termux-app/releases")))
     }
 }
 
 @Composable
-private fun DnyrHome(
+private fun DnyrApp(
+    apiKeySaved: Boolean,
+    saveApiKey: (String) -> Unit,
+    askAi: suspend (String, List<Pair<String, String>>) -> String,
+    openAccessibility: () -> Unit,
     accessibilityEnabled: () -> Boolean,
-    openAccessibilitySettings: () -> Unit,
-    onCommand: (String) -> String,
-    onSpeak: (String) -> Unit
+    runLocalCommand: (String) -> String,
+    openTermux: () -> Unit,
+    readFile: (Uri) -> String,
+    writeFile: (Uri, String) -> Unit
 ) {
-    var enabled by remember { mutableStateOf(accessibilityEnabled()) }
+    var tab by remember { mutableStateOf("المحادثة") }
     var input by remember { mutableStateOf("") }
-    val messages = remember {
-        mutableStateListOf(ChatMessage("أنا DNYR AI. اكتب أمر أو استخدم الميكروفون، وهحاول أنفذه على جهازك.", false))
+    var apiKey by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var enabled by remember { mutableStateOf(accessibilityEnabled()) }
+    var fileText by remember { mutableStateOf("") }
+    var fileName by remember { mutableStateOf("لم يتم فتح ملف") }
+    var status by remember { mutableStateOf("جاهز") }
+    val messages = remember { mutableStateListOf(ChatMessage("أهلًا! أنا DNYR AI. أضف مفتاح Gemini من الإعدادات لتفعيل المحادثة الذكية، أو استخدم الأوامر المحلية.", false)) }
+    val scope = rememberCoroutineScope()
+    val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) try {
+            fileText = readFile(uri)
+            fileName = uri.lastPathSegment ?: "ملف مفتوح"
+            status = "تم فتح الملف"
+            tab = "المشاريع"
+        } catch (e: Exception) { status = "فشل فتح الملف: ${e.message}" }
     }
-    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) {
-            messages.add(ChatMessage(spoken, true))
-            val reply = onCommand(spoken)
-            messages.add(ChatMessage(reply, false))
-            onSpeak(reply)
-        }
+    val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) try { writeFile(uri, fileText); status = "تم حفظ الملف" } catch (e: Exception) { status = "فشل الحفظ: ${e.message}" }
     }
-    val quickCommands = listOf("افتح واتساب", "افتح يوتيوب", "افتح الكاميرا", "الإعدادات")
+
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFF63E6BE),
-        background = Color(0xFF090D12),
-        surface = Color(0xFF121A22),
-        onBackground = Color(0xFFEAF2F7),
-        onSurface = Color(0xFFEAF2F7)
+        primary = Color(0xFF63E6BE), secondary = Color(0xFF80CBC4),
+        background = Color(0xFF090D12), surface = Color(0xFF121A22),
+        onBackground = Color(0xFFEAF2F7), onSurface = Color(0xFFEAF2F7)
     )) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF090D12)) {
-            Column(Modifier.fillMaxSize().padding(18.dp)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("DNYR", color = Color(0xFF63E6BE), fontSize = 30.sp, fontWeight = FontWeight.Black)
-                        Text("AI  •  PHONE ASSISTANT", color = Color(0xFF91A4B4), fontSize = 11.sp, letterSpacing = 2.sp)
+                        Text("DNYR", color = Color(0xFF63E6BE), fontSize = 28.sp, fontWeight = FontWeight.Black)
+                        Text("AI DEVELOPER WORKSPACE", color = Color(0xFF91A4B4), fontSize = 10.sp, letterSpacing = 1.8.sp)
                     }
-                    Surface(color = Color(0xFF16372F), shape = RoundedCornerShape(50)) {
-                        Text("● READY", Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = Color(0xFF63E6BE), fontSize = 10.sp)
+                    Text(status, color = Color(0xFF63E6BE), fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("المحادثة", "المشاريع", "Terminal", "الجهاز", "الإعدادات").forEach { item ->
+                        FilterChip(selected = tab == item, onClick = { tab = item }, label = { Text(item, fontSize = 10.sp) })
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121A22))) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (enabled) "خدمة التحكم مفعّلة" else "التحكم المتقدم غير مفعّل", color = Color(0xFFEAF2F7), fontSize = 13.sp)
+                when (tab) {
+                    "المحادثة" -> {
+                        Text(if (apiKeySaved) "Gemini متصل بالمفتاح المحفوظ" else "المحادثة الذكية تحتاج مفتاح Gemini", color = if (apiKeySaved) Color(0xFF63E6BE) else Color(0xFFFFC078), fontSize = 12.sp)
+                        Spacer(Modifier.height(8.dp))
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            items(messages) { m ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
+                                    Surface(color = if (m.fromUser) Color(0xFF164C40) else Color(0xFF18232D), shape = RoundedCornerShape(16.dp), modifier = Modifier.widthIn(max = 330.dp)) {
+                                        Text(m.text, Modifier.padding(13.dp), color = Color(0xFFEAF2F7), fontSize = 14.sp)
+                                    }
+                                }
+                            }
+                            if (busy) item { Text("DNYR بيجهز الرد…", color = Color(0xFF63E6BE)) }
+                        }
+                        Row(Modifier.fillMaxWidth().background(Color(0xFF18232D), RoundedCornerShape(16.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            BasicTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f).padding(8.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 14.sp), decorationBox = { inner -> if (input.isEmpty()) Text("اكتب سؤالك أو الأمر...", color = Color.Gray); inner() })
+                            IconButton(enabled = !busy, onClick = {
+                                val q = input.trim()
+                                if (q.isNotEmpty()) {
+                                    input = ""; messages.add(ChatMessage(q, true))
+                                    if (apiKeySaved) {
+                                        busy = true
+                                        scope.launch {
+                                            val history = messages.dropLast(1).takeLast(12).map { (if (it.fromUser) "user" else "model") to it.text }
+                                            val answer = askAi(q, history)
+                                            messages.add(ChatMessage(answer, false)); busy = false
+                                        }
+                                    } else messages.add(ChatMessage(runLocalCommand(q), false))
+                                }
+                            }) { Icon(Icons.Default.Send, contentDescription = "إرسال", tint = Color(0xFF63E6BE)) }
+                        }
+                    }
+                    "المشاريع" -> {
+                        Text("مساحة الملفات", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("افتح ملفًا من ذاكرة الهاتف وعدّله ثم احفظه في المكان الذي تختاره.", color = Color(0xFF91A4B4), fontSize = 12.sp)
+                        Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = openAccessibilitySettings, modifier = Modifier.weight(1f)) {
-                                Text("إعداد صلاحية التحكم", fontSize = 11.sp)
-                            }
-                            OutlinedButton(onClick = { enabled = accessibilityEnabled() }) { Text("تحديث", fontSize = 11.sp) }
+                            Button(onClick = { openFile.launch(arrayOf("text/*", "application/json", "application/xml")) }) { Text("فتح ملف") }
+                            OutlinedButton(onClick = { saveFile.launch(fileName.substringAfterLast('/').takeIf { it.contains('.') } ?: "DNYR-note.txt") }) { Text("حفظ نسخة") }
                         }
+                        Text(fileName, color = Color(0xFF63E6BE), fontSize = 12.sp)
+                        Spacer(Modifier.height(8.dp))
+                        BasicTextField(value = fileText, onValueChange = { fileText = it }, modifier = Modifier.fillMaxSize().weight(1f).background(Color(0xFF121A22), RoundedCornerShape(12.dp)).padding(12.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFFEAF2F7), fontSize = 13.sp))
                     }
-                }
-                Spacer(Modifier.height(12.dp))
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(messages) { message ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
-                            Surface(
-                                color = if (message.fromUser) Color(0xFF164C40) else Color(0xFF18232D),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.widthIn(max = 310.dp)
-                            ) {
-                                Text(message.text, Modifier.padding(14.dp), color = Color(0xFFEAF2F7), fontSize = 15.sp)
+                    "Terminal" -> {
+                        Text("Terminal bridge", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("تشغيل بيئة Termux على الجهاز للمهام البرمجية. الطرفية نفسها تعمل داخل تطبيق Termux.", color = Color(0xFF91A4B4), fontSize = 13.sp)
+                        Spacer(Modifier.height(14.dp))
+                        Button(onClick = openTermux, modifier = Modifier.fillMaxWidth()) { Text("فتح / تثبيت Termux") }
+                        Text("بعد تثبيت Termux يمكنك استخدامه لتشغيل Git وPython وNode.js وGradle حسب الحزم المتاحة.", color = Color(0xFF91A4B4), fontSize = 12.sp)
+                    }
+                    "الجهاز" -> {
+                        Text("تكامل الجهاز", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121A22))) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                                Text(if (enabled) "خدمة إمكانية الوصول مفعّلة" else "خدمة إمكانية الوصول غير مفعّلة", color = Color(0xFFEAF2F7))
+                                Text("الصلاحية اختيارية. لا تتم مراقبة الأحداث أو تنفيذ نقرات تلقائيًا في هذا الإصدار.", color = Color(0xFF91A4B4), fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = openAccessibility) { Text("إعدادات الصلاحية") }
+                                    OutlinedButton(onClick = { enabled = accessibilityEnabled() }) { Text("تحديث") }
+                                }
                             }
                         }
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = { status = runLocalCommand("مساعدة"); tab = "المحادثة"; messages.add(ChatMessage("مساعدة", true)); messages.add(ChatMessage(status, false)) }) { Text("عرض الأوامر المحلية") }
                     }
-                }
-                Text("أوامر سريعة", color = Color(0xFF91A4B4), fontSize = 12.sp)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    quickCommands.forEach { command ->
-                        SuggestionChip(onClick = {
-                            messages.add(ChatMessage(command, true))
-                            val reply = onCommand(command)
-                            messages.add(ChatMessage(reply, false))
-                            onSpeak(reply)
-                        }, label = { Text(command, fontSize = 10.sp) })
+                    "الإعدادات" -> {
+                        Text("إعدادات الذكاء الاصطناعي", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("أدخل مفتاح Gemini API. يُحفظ مشفرًا باستخدام Android Keystore على هذا الجهاز.", color = Color(0xFF91A4B4), fontSize = 12.sp)
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Gemini API key") }, singleLine = true)
+                        Button(onClick = {
+                            if (apiKey.trim().isNotEmpty()) { saveApiKey(apiKey.trim()); apiKey = ""; status = "تم حفظ المفتاح مشفرًا" }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("حفظ المفتاح") }
+                        Text(if (apiKeySaved) "يوجد مفتاح محفوظ." else "لا يوجد مفتاح محفوظ.", color = if (apiKeySaved) Color(0xFF63E6BE) else Color(0xFFFFC078), fontSize = 12.sp)
+                        Text("لا تضع المفتاح داخل GitHub أو تشاركه مع أي شخص. استخدام Gemini يتطلب اتصال إنترنت وقد يخضع لحدود Google.", color = Color(0xFF91A4B4), fontSize = 12.sp)
                     }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    Modifier.fillMaxWidth().background(Color(0xFF18232D), RoundedCornerShape(18.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BasicTextField(
-                        value = input, onValueChange = { input = it },
-                        modifier = Modifier.weight(1f).padding(8.dp),
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
-                        decorationBox = { inner ->
-                            if (input.isEmpty()) Text("اكتب أمر لـ DNYR...", color = Color(0xFF718392))
-                            inner()
-                        }
-                    )
-                    IconButton(onClick = {
-                        try {
-                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, "قول الأمر")
-                            }
-                            voiceLauncher.launch(intent)
-                        } catch (_: Exception) {
-                            messages.add(ChatMessage("ميزة التعرف على الصوت غير متاحة على الجهاز.", false))
-                        }
-                    }) { Icon(Icons.Default.Mic, contentDescription = "صوت", tint = Color(0xFF63E6BE)) }
-                    IconButton(onClick = {
-                        val command = input.trim()
-                        if (command.isNotEmpty()) {
-                            messages.add(ChatMessage(command, true))
-                            val reply = onCommand(command)
-                            messages.add(ChatMessage(reply, false))
-                            onSpeak(reply)
-                            input = ""
-                        }
-                    }) { Icon(Icons.Default.Send, contentDescription = "تنفيذ", tint = Color(0xFF63E6BE)) }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("التنفيذ يتم من خلال واجهات أندرويد الرسمية؛ المكالمات لا تتم إلا بعد تأكيدك.", color = Color(0xFF657786), fontSize = 10.sp)
+                Text("DNYR AI • تحكم واضح وبموافقة المستخدم", color = Color(0xFF526574), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
 }
 
 private fun isAccessibilityServiceEnabled(context: Context, service: ComponentName): Boolean {
-    val enabledServices = Settings.Secure.getString(
-        context.contentResolver,
-        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-    ) ?: return false
+    val enabledServices = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
     val expected = service.flattenToString()
-    return TextUtils.SimpleStringSplitter(':').run {
-        setString(enabledServices)
-        any { it.equals(expected, ignoreCase = true) }
-    }
+    return TextUtils.SimpleStringSplitter(':').run { setString(enabledServices); any { it.equals(expected, ignoreCase = true) } }
 }
