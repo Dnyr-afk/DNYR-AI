@@ -43,6 +43,12 @@ import java.util.Locale
 
 private data class ChatMessage(val text: String, val fromUser: Boolean)
 
+private fun normalizeArabic(value: String): String = value.lowercase(Locale.ROOT)
+    .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+    .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+    .replace('ة', 'ه').replace('ى', 'ي')
+    .replace(Regex("\\s+"), " ").trim()
+
 class MainActivity : ComponentActivity() {
     private lateinit var secrets: SecretStore
     private lateinit var gemini: GeminiClient
@@ -168,12 +174,6 @@ class MainActivity : ComponentActivity() {
             value.startsWith("كلم ") || value.startsWith("open ") || value.startsWith("launch ") ||
             value == "go home" || value == "go back" || value.startsWith("press ")
     }
-
-    private fun normalizeArabic(value: String): String = value.lowercase(Locale.ROOT)
-    .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
-    .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
-    .replace('ة', 'ه').replace('ى', 'ي')
-    .replace(Regex("\\s+"), " ").trim()
 
 private fun has(value: String, vararg terms: String): Boolean {
     val normalized = normalizeArabic(value)
