@@ -1,6 +1,7 @@
 package com.dnyr.ai
 
 import android.util.Base64
+import com.posthog.PostHog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -22,6 +23,11 @@ class GitHubClient {
                     GithubRepository(item.optString("full_name"), item.optString("description", ""), item.optString("default_branch", "main"), item.optString("html_url"))
                 }
             }
+        }.also { result ->
+            PostHog.capture(
+                "github_repositories_loaded",
+                properties = mapOf("success" to result.isSuccess, "repository_count" to (result.getOrNull()?.size ?: 0))
+            )
         }
     }
 
@@ -49,6 +55,8 @@ class GitHubClient {
                 val bytes = Base64.decode(item.getString("content").replace("\n", ""), Base64.DEFAULT)
                 String(bytes, Charsets.UTF_8) to item.optString("sha")
             }
+        }.also { result ->
+            PostHog.capture("github_file_opened", properties = mapOf("success" to result.isSuccess))
         }
     }
 
@@ -63,6 +71,14 @@ class GitHubClient {
             if (!sha.isNullOrBlank()) payload.put("sha", sha)
             request(token, "https://api.github.com/repos/$repository/contents/$encodedPath", "PUT", payload.toString()) { json ->
                 JSONObject(json).optJSONObject("content")?.optString("sha").orEmpty()
+            }
+        }.also { result ->
+            PostHog.capture(
+                "github_commit_completed",
+                properties = mapOf("success" to result.isSuccess, "is_new_file" to sha.isNullOrBlank())
+            )
+            result.exceptionOrNull()?.let { error ->
+                PostHog.logger.error("github commit failed", mapOf("error_type" to error.javaClass.simpleName))
             }
         }
     }

@@ -14,6 +14,7 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import com.posthog.PostHog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -109,7 +110,9 @@ class VideoEditorActivity : ComponentActivity() {
             endInput.setText(DecimalFormat("0.##").format(durationMs / 1000.0))
             info.text = "$name • المدة ${DecimalFormat("0.##").format(durationMs / 1000.0)} ثانية"
             exportButton.isEnabled = true
+            PostHog.capture("video_selected", properties = mapOf("success" to true, "duration_seconds" to durationMs / 1000.0))
         } catch (e: Exception) {
+            PostHog.capture("video_selected", properties = mapOf("success" to false, "error_type" to e.javaClass.simpleName))
             info.text = "تعذر فتح الفيديو: ${e.localizedMessage ?: "صيغة غير مدعومة"}"
             exportButton.isEnabled = false
         }
@@ -125,6 +128,7 @@ class VideoEditorActivity : ComponentActivity() {
         exportButton.isEnabled = false
         info.text = "جاري تجهيز الفيديو..."
         lifecycleScope.launch {
+            var errorType: String? = null
             val result = withContext(Dispatchers.IO) {
                 try {
                     val pfdIn = contentResolver.openFileDescriptor(input, "r") ?: error("تعذر قراءة الملف")
@@ -185,9 +189,19 @@ class VideoEditorActivity : ComponentActivity() {
                         }
                     }
                 } catch (e: Exception) {
+                    errorType = e.javaClass.simpleName
                     "فشل التصدير: ${e.localizedMessage ?: e.javaClass.simpleName}"
                 }
             }
+            PostHog.capture(
+                "video_export_completed",
+                properties = mapOf(
+                    "success" to (errorType == null),
+                    "clip_duration_seconds" to (endMs - startMs) / 1000.0,
+                    "error_type" to (errorType ?: "none")
+                )
+            )
+            errorType?.let { PostHog.logger.error("video export failed", mapOf("error_type" to it)) }
             info.text = result
             exportButton.isEnabled = true
         }
