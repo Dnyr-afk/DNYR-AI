@@ -10,7 +10,7 @@ Arabic-first Android developer companion for AI chat, GitHub source editing, loc
 - GitHub repository listing, directory browsing, file reading, and direct file create/update commits through GitHub Contents API.
 - Termux command bridge: send a user-entered shell command to Termux and receive stdout/stderr and exit code back in DNYR AI.
 - Local device actions: launch selected apps, open selected system settings, browser search, camera, and dialer preparation.
-- Optional accessibility settings entry. The accessibility service does not capture screen content, click, type, or monitor other apps in this build.
+- Optional AccessibilityService: on explicit user request, reads visible accessibility labels locally and can click a visible matching text label. It does not persist or upload screen text. Gesture control, arbitrary typing, reliable multi-step automation, and universal app compatibility are not implemented.
 
 ## Setup
 1. Install the APK.
@@ -24,4 +24,4 @@ Arabic-first Android developer companion for AI chat, GitHub source editing, loc
 GitHub Actions runs `gradle :app:assembleDebug --no-daemon` on pushes and pull requests to `main`. Artifact: `DNYR-AI-debug`.
 
 ## Explicit limitations
-This release does not yet provide a full local Git clone/pull/push client, autonomous multi-step screen control, robust project-wide code indexing/refactoring, APK builds directly inside the app, or Trading Agent / Video Studio. GitHub file edits use the Contents API and create one commit per file. Termux must be separately installed and configured; commands are executed in the user's Termux environment and may access files and data available to that environment. Review commands before running them.
+This release does not yet provide a full local Git clone/pull/push client, autonomous multi-step screen control, gesture control, arbitrary typing, robust project-wide code indexing/refactoring, APK builds directly inside the app, or Trading Agent / Video Studio. GitHub file edits use the Contents API and create one commit per file. Termux must be separately installed and configured; commands are executed in the user's Termux environment and may access files and data available to that environment. Review commands before running them.
