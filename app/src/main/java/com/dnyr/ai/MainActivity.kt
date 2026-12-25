@@ -301,7 +301,10 @@ private fun DnyrApp(
                                 val q = input.trim()
                                 if (q.isNotEmpty()) {
                                     input = ""; messages.add(ChatMessage(q, true))
-                                    if (hasApiKey) {
+                                    if (isDeviceActionRequest(q)) {
+                                        val result = runLocalCommand(q)
+                                        messages.add(ChatMessage(result, false))
+                                    } else if (hasApiKey) {
                                         busy = true
                                         scope.launch {
                                             val history = messages.dropLast(1).takeLast(12).map { (if (it.fromUser) "user" else "model") to it.text }
@@ -433,4 +436,19 @@ private fun isAccessibilityServiceEnabled(context: Context, service: ComponentNa
     val enabledServices = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
     val expected = service.flattenToString()
     return TextUtils.SimpleStringSplitter(':').run { setString(enabledServices); any { it.equals(expected, ignoreCase = true) } }
+}
+
+
+/** Only explicit, deterministic device-action phrasing is executed locally.
+ * General questions remain in Gemini; no AI-generated text is ever run as a command.
+ */
+private fun isDeviceActionRequest(raw: String): Boolean {
+    val q = raw.trim().lowercase(Locale.ROOT)
+    val actionWords = listOf("افتح", "فتح", "شغل", "شغّل", "روح", "اذهب", "اتصل", "كلم", "ابحث عن", "دور على", "مساعدة", "تقدر تعمل ايه", "help")
+    val targets = listOf("الإعدادات", "الاعدادات", "settings", "الواي فاي", "wifi", "wi-fi", "البلوتوث", "bluetooth",
+        "الشاشة", "display", "الصوت", "sound", "البطارية", "battery", "الكاميرا", "camera", "المتصفح", "الإنترنت",
+        "الانترنت", "browser", "يوتيوب", "youtube", "واتساب", "whatsapp", "تيليجرام", "telegram", "فيسبوك",
+        "facebook", "انستجرام", "إنستجرام", "instagram")
+    return actionWords.any(q::contains) && (targets.any(q::contains) || q.startsWith("اتصل ") || q.startsWith("كلم ") ||
+        q.startsWith("ابحث عن ") || q.startsWith("دور على ") || q == "مساعدة" || q == "help")
 }
