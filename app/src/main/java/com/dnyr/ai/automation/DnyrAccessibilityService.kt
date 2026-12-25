@@ -71,6 +71,52 @@ class DnyrAccessibilityService : AccessibilityService() {
         return lines.take(80).joinToString("\n").take(6000)
     }
 
+    /**
+     * Opens the first visible conversation row in WhatsApp's chat list.
+     * This is intentionally limited to WhatsApp and chooses a visible, labelled
+     * clickable row below the app toolbar; it does not send or modify messages.
+     */
+    private fun clickFirstWhatsAppConversation(): Boolean {
+        val root = rootInActiveWindow ?: return false
+        if (root.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return false
+
+        val rootBounds = android.graphics.Rect().also(root::getBoundsInScreen)
+        val candidates = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
+
+        fun collect(node: AccessibilityNodeInfo?) {
+            if (node == null) return
+            val bounds = android.graphics.Rect().also(node::getBoundsInScreen)
+            val label = nodeLabel(node)
+            val hasTextDescendant = label.isNotBlank() || (0 until node.childCount).any { index ->
+                val child = node.getChild(index)
+                val found = child?.let { nodeLabel(it).isNotBlank() } == true
+                child?.recycle()
+                found
+            }
+            val excluded = label.lowercase(Locale.ROOT).let {
+                it.contains("بحث") || it.contains("search") || it.contains("الكاميرا") ||
+                    it.contains("camera") || it.contains("المزيد") || it.contains("more options") ||
+                    it.contains("المجتمعات") || it.contains("communities") ||
+                    it.contains("الحالة") || it.contains("status") || it.contains("المكالمات") ||
+                    it.contains("calls") || it.contains("محادثة جديدة") || it.contains("new chat")
+            }
+            val belowToolbar = bounds.top > rootBounds.top + (rootBounds.height() * 0.12f).toInt()
+            val inListArea = bounds.bottom < rootBounds.bottom - (rootBounds.height() * 0.08f).toInt()
+            if (node.isClickable && hasTextDescendant && !excluded && belowToolbar && inListArea &&
+                bounds.width() > rootBounds.width() * 0.45f && bounds.height() > 24) {
+                candidates.add(bounds.top to AccessibilityNodeInfo.obtain(node))
+            }
+            for (i in 0 until node.childCount) collect(node.getChild(i))
+        }
+
+        collect(root)
+        val target = candidates.minByOrNull { it.first }?.second
+        candidates.forEach { it.second.recycle() }
+        return target?.let {
+            try { it.performAction(AccessibilityNodeInfo.ACTION_CLICK) } finally { it.recycle() }
+        } ?: false
+    }
+
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         if (activeService === this) activeService = null
         return super.onUnbind(intent)
@@ -84,6 +130,9 @@ class DnyrAccessibilityService : AccessibilityService() {
 
         fun clickVisibleText(text: String): Boolean =
             activeService?.clickText(text) ?: false
+
+        fun clickFirstWhatsAppConversation(): Boolean =
+            activeService?.clickFirstWhatsAppConversation() ?: false
 
         fun readVisibleScreen(): String =
             activeService?.visibleText() ?: "خدمة التحكم غير مفعّلة."
