@@ -536,7 +536,8 @@ private fun DnyrApp(
                         OutlinedTextField(value = terminalCommand, onValueChange = { terminalCommand = it }, modifier = Modifier.fillMaxWidth(), label = { Text("اكتب أمر Shell") }, minLines = 2)
                         Button(onClick = { terminalStatus = runTermuxCommand(terminalCommand) }, modifier = Modifier.fillMaxWidth()) { Text("تشغيل الأمر في Termux") }
                         OutlinedButton(onClick = openTermux, modifier = Modifier.fillMaxWidth()) { Text("فتح Termux") }
-                        if (terminalStatus.isNotBlank()) Text(terminalStatus, color = Color(0xFFFFC078), fontSize = 11.sp)                        Text("المخرجات", color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)
+                        if (terminalStatus.isNotBlank()) Text(terminalStatus, color = Color(0xFFFFC078), fontSize = 11.sp)
+                        Text("المخرجات", color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)
                         Surface(Modifier.fillMaxWidth().weight(1f), color = Color(0xFF05080B), shape = RoundedCornerShape(10.dp)) {
                             Text(terminalOutput(), Modifier.fillMaxSize().padding(10.dp).verticalScroll(rememberScrollState()), color = Color(0xFFB7E4C7), fontSize = 11.sp)
                         }
