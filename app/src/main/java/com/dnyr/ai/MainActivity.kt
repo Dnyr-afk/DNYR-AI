@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun runCommand(raw: String): String {
-        val text = raw.trim().lowercase(Locale.ROOT)
+        val text = normalizeArabic(raw)
         if (text.isEmpty()) return "اكتب أمر الأول."
         return try {
             when {
@@ -109,6 +109,28 @@ class MainActivity : ComponentActivity() {
                 has(text, "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps") -> accessibilityAction("recents", "تم فتح التطبيقات الأخيرة.")
                 has(text, "اقرأ الشاشة", "اقرا الشاشة", "محتوى الشاشة", "اعرض الشاشة") ->
                     com.dnyr.ai.automation.DnyrAccessibilityService.readVisibleScreen()
+                text.startsWith("اكتب ") || text.startsWith("اكتب النص ") || text.startsWith("اكتب النص:") -> {
+                    val value = raw.substringAfter("اكتب", "").trim().removePrefix("النص").trim().removePrefix(":").trim()
+                    if (value.isBlank()) "اكتب النص المطلوب بعد كلمة «اكتب»."
+                    else if (com.dnyr.ai.automation.DnyrAccessibilityService.typeText(value)) "تم إدخال النص في الحقل النشط."
+                    else "ملقتش حقل كتابة نشط. اضغط داخل مربع الكتابة الأول."
+                }
+                text.startsWith("اضغط عند ") || text.startsWith("اضغط في ") -> {
+                    val nums = Regex("(\\d+(?:\\.\\d+)?)").findAll(text).map { it.value.toFloat() }.toList()
+                    if (nums.size < 2) "اكتب الإحداثيات بالشكل: اضغط عند 400 800."
+                    else if (com.dnyr.ai.automation.DnyrAccessibilityService.tap(nums[0], nums[1])) "تم إرسال ضغطة للموقع المحدد."
+                    else "تعذر تنفيذ الضغطة. تأكد من تفعيل خدمة التحكم."
+                }
+                text.startsWith("اسحب ") || text.startsWith("مرر من ") -> {
+                    val nums = Regex("(\\d+(?:\\.\\d+)?)").findAll(text).map { it.value.toFloat() }.toList()
+                    if (nums.size < 4) "حدد أربع قيم: اسحب 500 1200 500 300."
+                    else if (com.dnyr.ai.automation.DnyrAccessibilityService.swipe(nums[0], nums[1], nums[2], nums[3])) "تم تنفيذ حركة السحب."
+                    else "تعذر تنفيذ السحب. تأكد من تفعيل خدمة التحكم."
+                }
+                has(text, "انزل", "مرر لتحت", "اسكرول لتحت", "scroll down") ->
+                    if (com.dnyr.ai.automation.DnyrAccessibilityService.scroll("down")) "تم التمرير لأسفل." else "تعذر التمرير في الشاشة الحالية."
+                has(text, "اطلع لفوق", "مرر لفوق", "اسكرول لفوق", "scroll up") ->
+                    if (com.dnyr.ai.automation.DnyrAccessibilityService.scroll("up")) "تم التمرير لأعلى." else "تعذر التمرير في الشاشة الحالية."
                 has(text, "أول محادثة", "اول محادثة", "أول شات", "اول شات") &&
                     has(text, "واتساب", "whatsapp", "خش على", "ادخل على", "افتح") -> {
                     if (com.dnyr.ai.automation.DnyrAccessibilityService.clickFirstWhatsAppConversation())
@@ -161,7 +183,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun isDeviceCommand(raw: String): Boolean {
-        val value = raw.trim().lowercase(Locale.ROOT)
+        val value = normalizeArabic(raw)
         return value.startsWith("افتح ") || value.startsWith("شغل ") || value.startsWith("شغّل ") ||
             value.startsWith("روح ") || value.startsWith("اذهب ") || value.startsWith("ارجع") ||
             value.startsWith("رجوع") || value.startsWith("اقرأ الشاشة") || value.startsWith("اقرا الشاشة") ||
@@ -171,7 +193,7 @@ class MainActivity : ComponentActivity() {
             value.startsWith("افتح أول ") || value.startsWith("افتح اول ") ||
             value.startsWith("اضغط على ") || value.startsWith("انقر على ") || value.startsWith("اختار ") ||
             value.startsWith("ابحث عن ") || value.startsWith("دور على ") || value.startsWith("اتصل ") ||
-            value.startsWith("كلم ") || value.startsWith("open ") || value.startsWith("launch ") ||
+            value.startsWith("كلم ") || value.startsWith("اكتب ") || value.startsWith("اضغط عند ") || value.startsWith("اضغط في ") || value.startsWith("اسحب ") || value.startsWith("مرر من ") || value.startsWith("انزل") || value.startsWith("مرر لفوق") || value.startsWith("مرر لتحت") || value.startsWith("open ") || value.startsWith("launch ") ||
             value == "go home" || value == "go back" || value.startsWith("press ")
     }
 
