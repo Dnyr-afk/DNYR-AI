@@ -454,7 +454,7 @@ private fun isAccessibilityServiceEnabled(context: Context, service: ComponentNa
  */
 private fun isDeviceActionRequest(raw: String): Boolean {
     val q = raw.trim().lowercase(Locale.ROOT)
-    val actionWords = listOf("افتح", "فتح", "شغل", "شغّل", "روح", "اذهب", "اتصل", "كلم", "ابحث عن", "دور على", "مساعدة", "تقدر تعمل ايه", "تقدر تتحكم", "التحكم في الهاتف", "help")
+    val actionWords = listOf("افتح", "فتح", "شغل", "شغّل", "روح", "اذهب", "اتصل", "كلم", "ابحث عن", "دور على", "مساعدة", "تقدر تعمل ايه", "تقدر تتحكم", "التحكم في الهاتف", "help", "ارجع", "رجوع", "للخلف", "back", "الرئيسية", "home", "الإشعارات", "الاشعارات", "notification shade", "الإعدادات السريعة", "الاعدادات السريعة", "quick settings", "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps")
     val targets = listOf("الإعدادات", "الاعدادات", "settings", "الواي فاي", "wifi", "wi-fi", "البلوتوث", "bluetooth",
         "الشاشة", "display", "الصوت", "sound", "البطارية", "battery", "الكاميرا", "camera", "المتصفح", "الإنترنت",
         "الانترنت", "browser", "يوتيوب", "youtube", "واتساب", "whatsapp", "تيليجرام", "telegram", "فيسبوك",
