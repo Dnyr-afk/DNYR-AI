@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
@@ -304,7 +305,7 @@ private fun DnyrApp(
                         Text("إعدادات الذكاء الاصطناعي", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("أدخل مفتاح Gemini API. يُحفظ مشفرًا باستخدام Android Keystore على هذا الجهاز.", color = Color(0xFF91A4B4), fontSize = 12.sp)
                         Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Gemini API key") }, singleLine = true)
+                        OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Gemini API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                         Button(onClick = {
                             if (apiKey.trim().isNotEmpty()) { saveApiKey(apiKey.trim()); apiKey = ""; hasApiKey = true; status = "تم حفظ المفتاح مشفرًا" }
                         }, modifier = Modifier.fillMaxWidth()) { Text("حفظ المفتاح") }
@@ -312,7 +313,7 @@ private fun DnyrApp(
                         Text("لا تضع المفتاح داخل GitHub أو تشاركه مع أي شخص. استخدام Gemini يتطلب اتصال إنترنت وقد يخضع لحدود Google.", color = Color(0xFF91A4B4), fontSize = 12.sp)
                         Spacer(Modifier.height(18.dp))
                         Text("GitHub Personal Access Token", color = Color.White, fontWeight = FontWeight.Bold)
-                        OutlinedTextField(value = githubToken, onValueChange = { githubToken = it }, modifier = Modifier.fillMaxWidth(), label = { Text("GitHub token") }, singleLine = true)
+                        OutlinedTextField(value = githubToken, onValueChange = { githubToken = it }, modifier = Modifier.fillMaxWidth(), label = { Text("GitHub token") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                         Button(onClick = { if (githubToken.isNotBlank()) { saveGithubToken(githubToken.trim()); githubToken = ""; hasGithubToken = true; status = "تم حفظ GitHub Token مشفرًا" } }, modifier = Modifier.fillMaxWidth()) { Text("حفظ GitHub Token") }
                         Text(if (hasGithubToken) "يوجد GitHub Token محفوظ." else "لا يوجد GitHub Token محفوظ.", color = if (hasGithubToken) Color(0xFF63E6BE) else Color(0xFFFFC078), fontSize = 12.sp)
                         Text("للقراءة فقط استخدم صلاحية Metadata وContents: Read-only. لا تمنح صلاحية حذف أو إدارة المستودعات.", color = Color(0xFF91A4B4), fontSize = 11.sp)
