@@ -1,26 +1,27 @@
 # DNYR AI
 
-Arabic-first Android companion for AI chat, selected device actions, local text/code editing, and GitHub repository discovery.
+Arabic-first Android developer companion for AI chat, GitHub source editing, local text/code editing, selected device actions, and a Termux command bridge.
 
 ## Implemented
-- Gemini chat through Google's generateContent REST API, with recent conversation context.
-- Gemini API key and GitHub personal access token encrypted at rest with AES/GCM using Android Keystore.
+- Gemini chat through Google's generateContent API with recent conversation context.
+- Gemini API key and GitHub personal access token encrypted at rest using AES/GCM with Android Keystore.
 - Arabic voice dictation into the chat composer using Android speech recognition.
-- File workspace using Android's Storage Access Framework: explicitly open, edit, and save text/code files.
-- GitHub account connection and listing of the authenticated user's repositories (read-only browser).
-- Termux launcher for a real on-device shell environment; commands run inside Termux, not inside DNYR.
-- Local device actions: launch supported apps, open selected system settings, browser search, camera, and dialer preparation.
+- Local text/code file open, edit, and save through Android Storage Access Framework.
+- GitHub repository listing, directory browsing, file reading, and direct file create/update commits through GitHub Contents API.
+- Termux command bridge: send a user-entered shell command to Termux and receive stdout/stderr and exit code back in DNYR AI.
+- Local device actions: launch selected apps, open selected system settings, browser search, camera, and dialer preparation.
 - Optional accessibility settings entry. The accessibility service does not capture screen content, click, type, or monitor other apps in this build.
 
 ## Setup
 1. Install the APK.
 2. In Settings, enter a Gemini API key to enable AI chat.
-3. In Settings, enter a GitHub personal access token to list repositories. For the current read-only browser, grant only Metadata and Contents read access.
-4. Install Termux separately if you need a shell; the Terminal tab opens it.
-5. Use Projects to open a file through Android's picker and save your edited copy.
+3. In Settings, enter a GitHub fine-grained personal access token. Grant Metadata: Read and Contents: Read and write only for repositories you intend to edit. Do not share the token.
+4. Install Termux from its official source. In Termux, create `~/.termux/termux.properties` if needed and set `allow-external-apps=true`, then restart Termux.
+5. In Android App Info for DNYR AI, grant the additional permission **Run commands in Termux environment**. This is required for the Terminal tab.
+6. Use GitHub tab to browse a repository, open a file, edit it, and commit. To create a file, enter its path, write the contents, and use Commit; an empty SHA creates a new file.
 
 ## Build
 GitHub Actions runs `gradle :app:assembleDebug --no-daemon` on pushes and pull requests to `main`. Artifact: `DNYR-AI-debug`.
 
 ## Explicit limitations
-This is an early developer companion, not yet the full autonomous coding agent originally envisioned. It does not yet clone/push/pull repositories, write files to GitHub, run Gradle builds itself, execute arbitrary shell commands from the chat, operate arbitrary third-party app interfaces, or include Trading Agent / Video Studio. APK building requires a configured Termux/Android SDK environment or a remote build runner. These capabilities must not be inferred from the presence of the related tabs.
+This release does not yet provide a full local Git clone/pull/push client, autonomous multi-step screen control, robust project-wide code indexing/refactoring, APK builds directly inside the app, or Trading Agent / Video Studio. GitHub file edits use the Contents API and create one commit per file. Termux must be separately installed and configured; commands are executed in the user's Termux environment and may access files and data available to that environment. Review commands before running them.
