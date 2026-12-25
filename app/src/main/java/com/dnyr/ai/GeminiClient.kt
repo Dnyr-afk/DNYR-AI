@@ -57,4 +57,46 @@ class GeminiClient {
             "تعذر الاتصال بـ Gemini: ${e.localizedMessage ?: "تحقق من الإنترنت وحاول مجددًا"}"
         } finally { connection?.disconnect() }
     }
+
+    /**
+     * Converts a user's explicit phone task into a short, constrained list of
+     * local accessibility commands. The returned text is parsed and executed
+     * by the app; model prose is never executed as shell code.
+     */
+    suspend fun planDeviceActions(apiKey: String, userTask: String): List<String> {
+        val instruction = """
+You are the action planner for an Android accessibility assistant.
+Convert the user's explicit device-control request into at most 8 simple actions.
+Return ONLY valid JSON with this exact shape: {"actions":["command 1","command 2"]}.
+Use ONLY these command forms:
+- افتح [اسم التطبيق]
+- اضغط على [النص الظاهر على الشاشة]
+- اكتب [النص]  (only after the correct input field is focused)
+- اقرأ الشاشة
+- ارجع
+- الرئيسية
+- مرر لتحت
+- مرر لفوق
+- افتح الإشعارات
+- افتح الإعدادات
+- اضغط عند X Y
+- اسحب X1 Y1 X2 Y2
+Do not invent screen text, coordinates, contacts, recipients, or app names.
+If the task needs information not supplied by the user, return {"actions":[]}.
+Do not add explanations or markdown.
+User task: $userTask
+""".trimIndent()
+        val response = ask(apiKey, instruction, emptyList())
+        val start = response.indexOf('{')
+        val end = response.lastIndexOf('}')
+        if (start < 0 || end <= start) return emptyList()
+        return try {
+            val actions = JSONObject(response.substring(start, end + 1)).optJSONArray("actions") ?: return emptyList()
+            (0 until minOf(actions.length(), 8)).mapNotNull { i ->
+                actions.optString(i).trim().takeIf { it.isNotBlank() }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
 }
