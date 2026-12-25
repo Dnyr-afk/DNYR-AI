@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
                 has(text, "الرئيسية", "الشاشة الرئيسية", "home") -> accessibilityAction("home", "تم الانتقال للشاشة الرئيسية.")
                 has(text, "الإشعارات", "الاشعارات", "notification shade") -> accessibilityAction("notifications", "تم فتح لوحة الإشعارات.")
                 has(text, "الإعدادات السريعة", "الاعدادات السريعة", "quick settings") -> accessibilityAction("quick_settings", "تم فتح الإعدادات السريعة.")
-                has(text, "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps") -> accessibilityAction("recents", "تم فتح التطبيقات الأخيرة.")
+                has(text, "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps", "اقرأ الشاشة", "اقرا الشاشة", "محتوى الشاشة", "اضغط على", "انقر على", "اختار", "ادخل الحالات", "افتح الحالات") -> accessibilityAction("recents", "تم فتح التطبيقات الأخيرة.")
                 has(text, "اقرأ الشاشة", "اقرا الشاشة", "محتوى الشاشة", "اعرض الشاشة") ->
                     com.dnyr.ai.automation.DnyrAccessibilityService.readVisibleScreen()
                 text.startsWith("اضغط على ") || text.startsWith("انقر على ") || text.startsWith("اختار ") -> {
@@ -489,7 +489,7 @@ private fun isDeviceActionRequest(raw: String): Boolean {
         "الانترنت", "browser", "يوتيوب", "youtube", "واتساب", "whatsapp", "تيليجرام", "telegram", "فيسبوك",
         "facebook", "انستجرام", "إنستجرام", "instagram", "ارجع", "رجوع", "للخلف", "back", "الرئيسية", "home",
         "الإشعارات", "الاشعارات", "notification shade", "الإعدادات السريعة", "الاعدادات السريعة", "quick settings",
-        "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps", "تقدر تعمل ايه", "تقدر تتحكم", "التحكم في الهاتف")
+        "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps", "اقرأ الشاشة", "اقرا الشاشة", "محتوى الشاشة", "اضغط على", "انقر على", "اختار", "الحالات", "التحديثات", "تقدر تعمل ايه", "تقدر تتحكم", "التحكم في الهاتف")
     return actionWords.any(q::contains) && (targets.any(q::contains) || q.startsWith("اتصل ") || q.startsWith("كلم ") ||
         q.startsWith("ابحث عن ") || q.startsWith("دور على ") || q == "مساعدة" || q == "help")
 }
