@@ -1,31 +1,29 @@
 # DNYR AI
 
-DNYR AI is an Android-first personal AI agent designed to help users operate their own device through explicit, user-granted Android capabilities.
+DNYR AI is an Arabic-friendly Android phone assistant with a dark interface and on-device command handling.
 
-## Product direction
-- Natural-language task planning and execution.
-- Android Accessibility-based UI interaction, only after the user explicitly enables the service.
-- Visible execution state, step-by-step activity log, and user confirmation for sensitive actions.
-- Pluggable AI providers and skills.
-- Privacy-first defaults: no hidden control, no credential collection, and no actions outside granted Android permissions.
-
-## Current milestone
-**Foundation / MVP scaffold.** This repository is the starting point, not a claim that the full agent is complete.
+## Implemented in this build
+- Launch installed apps: WhatsApp, YouTube, Telegram, Facebook, Instagram.
+- Open Android system pages: general settings, Wi-Fi, Bluetooth, display, sound, and battery saver.
+- Open the camera and web browser/search.
+- Prepare a phone number in the system dialer. The app never places a call automatically.
+- Arabic speech input using Android speech recognition and spoken replies using Android Text-to-Speech.
+- A visible status panel for the optional user-enabled accessibility service.
+- Core commands run locally and do not require an API key.
 
 ## Build
-Open the project in Android Studio (Giraffe or newer) and sync Gradle, or run:
+The GitHub Actions workflow builds a debug APK on every push to `main` and on manual workflow dispatch.
 
-```bash
-gradle :app:assembleDebug
-```
+Artifact name: `DNYR-AI-debug`
 
-The GitHub Actions workflow builds the debug APK on pushes and pull requests.
+APK output: `app/build/outputs/apk/debug/app-debug.apk`
 
-## Android requirements
-- Minimum SDK: 26
-- Target SDK: 35
-- Accessibility interaction requires the user to enable DNYR AI manually in Android Settings.
-- Android restrictions still apply; the app cannot silently grant itself permissions or bypass secure/system-protected screens.
+## Android requirements and limits
+- Minimum SDK 26; target SDK 35; Java 17.
+- Accessibility service is opt-in and must be enabled manually by the device owner in Android Settings.
+- The current accessibility bridge intentionally does not monitor or automate app screens; it exposes only basic Android global navigation methods for future, explicitly initiated workflows.
+- Android decides whether a target app or system screen can be opened. Calls, messages, purchases, and other sensitive actions are not silently executed.
+- Voice recognition availability and language quality depend on installed Android speech services.
 
-## Safety
-DNYR AI must clearly show when automation is active. Destructive, financial, account-security, messaging, and purchase actions require a confirmation step. The agent must stop when it encounters a permission boundary, authentication challenge, or unsupported screen.
+## Project status
+This repository contains a functional command-assistant MVP, not a general-purpose autonomous agent. It does not yet understand arbitrary natural language, operate arbitrary third-party app interfaces, or perform background tasks.
