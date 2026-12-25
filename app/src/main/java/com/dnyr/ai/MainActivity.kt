@@ -94,7 +94,12 @@ class MainActivity : ComponentActivity() {
         return try {
             when {
                 has(text, "مساعدة", "help", "تقدر تعمل ايه", "تقدر تتحكم", "التحكم في الهاتف") ->
-                    "أقدر أنفّذ أوامر واضحة من المحادثة: فتح التطبيقات المثبتة مثل واتساب ويوتيوب، وفتح إعدادات Wi-Fi والبلوتوث والشاشة والصوت والبطارية، وفتح الكاميرا والمتصفح، وتجهيز رقم في شاشة الاتصال، والبحث على الويب. بعض التغييرات المحمية مثل تشغيل/إيقاف Wi-Fi مباشرة تحتاج تدخلك من إعدادات أندرويد. مش بنفّذ أوامر مخفية أو خطرة."
+                    "أقدر أنفّذ أوامر واضحة من المحادثة: فتح التطبيقات والإعدادات، والرجوع للشاشة السابقة، والانتقال للرئيسية، وفتح الإشعارات والإعدادات السريعة والتطبيقات الأخيرة. أفعال التنقل تحتاج تفعيل خدمة DNYR AI من إعدادات إمكانية الوصول. مش بقرأ الشاشة أو أضغط نيابة عنك في التطبيقات في هذا الإصدار."
+                has(text, "ارجع", "رجوع", "للخلف", "back") -> accessibilityAction("back", "تم تنفيذ الرجوع.")
+                has(text, "الرئيسية", "الشاشة الرئيسية", "home") -> accessibilityAction("home", "تم الانتقال للشاشة الرئيسية.")
+                has(text, "الإشعارات", "الاشعارات", "notification shade") -> accessibilityAction("notifications", "تم فتح لوحة الإشعارات.")
+                has(text, "الإعدادات السريعة", "الاعدادات السريعة", "quick settings") -> accessibilityAction("quick_settings", "تم فتح الإعدادات السريعة.")
+                has(text, "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps") -> accessibilityAction("recents", "تم فتح التطبيقات الأخيرة.")
                 has(text, "الإعدادات", "الاعدادات", "settings") -> launch(Intent(Settings.ACTION_SETTINGS), "تم فتح الإعدادات.")
                 has(text, "الواي فاي", "wifi", "wi-fi") -> launch(Intent(Settings.ACTION_WIFI_SETTINGS), "فتحت إعدادات Wi-Fi.")
                 has(text, "البلوتوث", "bluetooth") -> launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "فتحت إعدادات Bluetooth.")
@@ -120,6 +125,11 @@ class MainActivity : ComponentActivity() {
                 else -> "مش لاقي أمر مطابق لـ «$raw». افتح تبويب المحادثة للذكاء الاصطناعي أو اكتب «مساعدة»."
             }
         } catch (_: Exception) { "تعذر تنفيذ الأمر. تأكد إن التطبيق موجود وجرب تاني." }
+    }
+
+    private fun accessibilityAction(action: String, success: String): String {
+        return if (com.dnyr.ai.automation.DnyrAccessibilityService.perform(action)) success
+        else "فعّل خدمة DNYR AI من تبويب الجهاز > إعدادات الصلاحية، ثم جرّب الأمر مرة أخرى."
     }
 
     private fun has(value: String, vararg terms: String) = terms.any(value::contains)
@@ -448,7 +458,9 @@ private fun isDeviceActionRequest(raw: String): Boolean {
     val targets = listOf("الإعدادات", "الاعدادات", "settings", "الواي فاي", "wifi", "wi-fi", "البلوتوث", "bluetooth",
         "الشاشة", "display", "الصوت", "sound", "البطارية", "battery", "الكاميرا", "camera", "المتصفح", "الإنترنت",
         "الانترنت", "browser", "يوتيوب", "youtube", "واتساب", "whatsapp", "تيليجرام", "telegram", "فيسبوك",
-        "facebook", "انستجرام", "إنستجرام", "instagram")
+        "facebook", "انستجرام", "إنستجرام", "instagram", "ارجع", "رجوع", "للخلف", "back", "الرئيسية", "home",
+        "الإشعارات", "الاشعارات", "notification shade", "الإعدادات السريعة", "الاعدادات السريعة", "quick settings",
+        "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps")
     return actionWords.any(q::contains) && (targets.any(q::contains) || q.startsWith("اتصل ") || q.startsWith("كلم ") ||
         q.startsWith("ابحث عن ") || q.startsWith("دور على ") || q == "مساعدة" || q == "help")
 }
