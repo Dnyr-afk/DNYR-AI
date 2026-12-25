@@ -3,6 +3,9 @@ package com.dnyr.ai.automation
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.os.Bundle
 import java.util.Locale
 
 /**
@@ -12,6 +15,10 @@ import java.util.Locale
 class DnyrAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
+        serviceInfo = serviceInfo.apply {
+            flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+                android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
         activeService = this
     }
 
@@ -46,12 +53,17 @@ class DnyrAccessibilityService : AccessibilityService() {
         listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
             .joinToString(" ").trim()
 
+    private fun normalize(value: String) = value.lowercase(Locale.ROOT)
+        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+        .replace('ة', 'ه').replace('ى', 'ي').trim()
+
     private fun clickText(query: String): Boolean {
-        val needle = query.trim().lowercase(Locale.ROOT)
+        val needle = normalize(query)
         if (needle.isBlank()) return false
         var clicked = false
         allNodes(rootInActiveWindow) { node ->
-            val label = nodeLabel(node).lowercase(Locale.ROOT)
+            val label = normalize(nodeLabel(node))
             if (label.contains(needle) && (node.isClickable || node.parent?.isClickable == true)) {
                 val target = if (node.isClickable) node else node.parent
                 clicked = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
@@ -59,6 +71,51 @@ class DnyrAccessibilityService : AccessibilityService() {
             } else false
         }
         return clicked
+    }
+
+    private fun tapAt(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 90))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    private fun swipeBetween(x1: Float, y1: Float, x2: Float, y2: Float, duration: Long = 420): Boolean {
+        val path = Path().apply { moveTo(x1, y1); lineTo(x2, y2) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, duration.coerceIn(120, 1800)))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    private fun scrollScreen(direction: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val action = if (direction == "down") AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        var target: AccessibilityNodeInfo? = null
+        allNodes(root) { node ->
+            if (node.isScrollable) { target = AccessibilityNodeInfo.obtain(node); true } else false
+        }
+        val ok = target?.performAction(action) == true
+        target?.recycle()
+        return ok || swipeBetween(
+            resources.displayMetrics.widthPixels * .5f,
+            resources.displayMetrics.heightPixels * if (direction == "down") .78f else .28f,
+            resources.displayMetrics.widthPixels * .5f,
+            resources.displayMetrics.heightPixels * if (direction == "down") .28f else .78f
+        )
+    }
+
+    private fun enterText(value: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        var target: AccessibilityNodeInfo? = null
+        allNodes(root) { node ->
+            if (node.isFocused && node.isEditable) { target = AccessibilityNodeInfo.obtain(node); true } else false
+        }
+        val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+        val ok = target?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) == true
+        target?.recycle()
+        return ok
     }
 
     private fun visibleText(): String {
@@ -136,5 +193,11 @@ class DnyrAccessibilityService : AccessibilityService() {
 
         fun readVisibleScreen(): String =
             activeService?.visibleText() ?: "خدمة التحكم غير مفعّلة."
+
+        fun tap(x: Float, y: Float): Boolean = activeService?.tapAt(x, y) ?: false
+        fun swipe(x1: Float, y1: Float, x2: Float, y2: Float): Boolean =
+            activeService?.swipeBetween(x1, y1, x2, y2) ?: false
+        fun scroll(direction: String): Boolean = activeService?.scrollScreen(direction) ?: false
+        fun typeText(value: String): Boolean = activeService?.enterText(value) ?: false
     }
 }
