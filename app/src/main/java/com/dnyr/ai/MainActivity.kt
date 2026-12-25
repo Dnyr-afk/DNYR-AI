@@ -99,16 +99,19 @@ class MainActivity : ComponentActivity() {
 
     private fun looksLikeDeviceTask(raw: String): Boolean {
         val q = normalizeArabic(raw)
-        return listOf("افتح", "فتح", "شغل", "روح", "خش", "ادخل", "اضغط", "انقر", "اكتب",
+        return listOf("افتح", "فتح", "افتحلي", "فتحلي", "شغل", "روح", "خش", "ادخل", "اضغط", "انقر", "اكتب",
             "ابعت", "ابعث", "ارسل", "ترسل", "تبعت", "تكتب", "تفتح", "تشغل", "تضغط",
             "احذف", "تحذف", "انقل", "تنقل", "صور", "تصور", "التقط", "تلتقط",
-            "نزّل", "حمل", "اسحب", "مرر", "دور على", "تدور", "ابحث عن").any { it in q }
+            "نزّل", "حمل", "اسحب", "مرر", "دور على", "تدور", "ابحث عن",
+            "تحكم", "تتحكم", "نفذ", "نفذلي", "اعمل", "اشتغل على", "هديك الصلاحيات",
+            "هديلك الصلاحيات", "اديلك الصلاحيات", "تقدر تتحكم", "التحكم في الهاتف").any { it in q }
     }
 
     private fun requiresAiDevicePlan(raw: String): Boolean {
         val q = normalizeArabic(raw)
         return listOf("عايزك", "محتاجك", "ممكن", "من فضلك", "وبعدها", "وبعدين",
-            " ثم ", "وابعت", "وارسل", "واكتب", "واضغط", "وبعد كده", "وبعد ذلك").any { it in " $q " }
+            " ثم ", "وابعت", "وارسل", "واكتب", "واضغط", "وبعد كده", "وبعد ذلك",
+            "تقدر تتحكم", "عايزك تتحكم", "تحكم في الهاتف", "نفذلي", "نفذ الأمر", "اشتغل على").any { it in " $q " }
     }
 
     private suspend fun executeAiDevicePlan(task: String): String {
@@ -177,8 +180,7 @@ class MainActivity : ComponentActivity() {
                     else "ملقتش عنصرًا ظاهرًا قابلًا للضغط باسم «$target». اطلب «اقرأ الشاشة» للتأكد من النص الظاهر."
                 }
                 has(text, "ادخل الحالات", "افتح الحالات", "الحالات", "التحديثات") -> {
-                    val ok = com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("الحالات") ||
-                        com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("التحديثات")
+                    val ok = com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("الحالات") ||                        com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("التحديثات")
                     if (ok) "تم الضغط على تبويب الحالات/التحديثات." else "مش لاقي تبويب الحالات ظاهرًا. افتح التطبيق أولًا واطلب «اقرأ الشاشة»."
                 }
                 has(text, "الصلاحيات", "إمكانية الوصول", "امكانية الوصول", "accessibility") -> launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "فتحت إعدادات إمكانية الوصول. فعّل خدمة DNYR AI يدويًا ثم ارجع للتطبيق.")
@@ -228,6 +230,10 @@ class MainActivity : ComponentActivity() {
             value.startsWith("اديلك الصلاحيات") || value.startsWith("امنحك الصلاحيات") ||
             value.startsWith("خش على ") || value.startsWith("خش ") || value.startsWith("ادخل على ") ||
             value.startsWith("افتح أول ") || value.startsWith("افتح اول ") ||
+            value.startsWith("افتحلي ") || value.startsWith("فتحلي ") ||
+            value.startsWith("هديك الصلاحيات") || value.startsWith("هديلك الصلاحيات") ||
+            value.startsWith("اديلك الصلاحيات") || value.startsWith("تقدر تتحكم") ||
+            value.startsWith("تحكم في الهاتف") || value.startsWith("عايزك تتحكم") ||
             value.startsWith("اضغط على ") || value.startsWith("انقر على ") || value.startsWith("اختار ") ||
             value.startsWith("ابحث عن ") || value.startsWith("دور على ") || value.startsWith("اتصل ") ||
             value.startsWith("كلم ") || value.startsWith("اكتب ") || value.startsWith("اضغط عند ") || value.startsWith("اضغط في ") || value.startsWith("اسحب ") || value.startsWith("مرر من ") || value.startsWith("انزل") || value.startsWith("مرر لفوق") || value.startsWith("مرر لتحت") || value.startsWith("open ") || value.startsWith("launch ") ||
@@ -357,8 +363,7 @@ private fun DnyrApp(
         } catch (e: Exception) { status = "فشل فتح الملف: ${e.message}" }
     }
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) input = spoken
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()        if (!spoken.isNullOrBlank()) input = spoken
     }
     val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) try { writeFile(uri, fileText); status = "تم حفظ الملف" } catch (e: Exception) { status = "فشل الحفظ: ${e.message}" }
@@ -537,8 +542,7 @@ private fun DnyrApp(
                         OutlinedTextField(value = terminalCommand, onValueChange = { terminalCommand = it }, modifier = Modifier.fillMaxWidth(), label = { Text("اكتب أمر Shell") }, minLines = 2)
                         Button(onClick = { terminalStatus = runTermuxCommand(terminalCommand) }, modifier = Modifier.fillMaxWidth()) { Text("تشغيل الأمر في Termux") }
                         OutlinedButton(onClick = openTermux, modifier = Modifier.fillMaxWidth()) { Text("فتح Termux") }
-                        if (terminalStatus.isNotBlank()) Text(terminalStatus, color = Color(0xFFFFC078), fontSize = 11.sp)
-                        Text("المخرجات", color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)
+                        if (terminalStatus.isNotBlank()) Text(terminalStatus, color = Color(0xFFFFC078), fontSize = 11.sp)                        Text("المخرجات", color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)
                         Surface(Modifier.fillMaxWidth().weight(1f), color = Color(0xFF05080B), shape = RoundedCornerShape(10.dp)) {
                             Text(terminalOutput(), Modifier.fillMaxSize().padding(10.dp).verticalScroll(rememberScrollState()), color = Color(0xFFB7E4C7), fontSize = 11.sp)
                         }
