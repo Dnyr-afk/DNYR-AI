@@ -1,6 +1,9 @@
 package com.dnyr.ai
 
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.app.PendingIntent
+import android.os.Build
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -42,12 +45,25 @@ class MainActivity : ComponentActivity() {
     private lateinit var secrets: SecretStore
     private lateinit var gemini: GeminiClient
     private lateinit var github: GitHubClient
+    private val terminalOutput = mutableStateOf("لم يتم تشغيل أوامر بعد.")
+    private val terminalReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val result = intent.getBundleExtra("result")
+            val stdout = result?.getString("stdout").orEmpty()
+            val stderr = result?.getString("stderr").orEmpty()
+            val exit = result?.getInt("exitCode", -1) ?: -1
+            val error = result?.getString("errmsg").orEmpty()
+            terminalOutput.value = (stdout + "\\n" + stderr + "\\n" + error + "\\n[exit code: " + exit + "]").takeLast(12000)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         secrets = SecretStore(this)
         gemini = GeminiClient()
         github = GitHubClient()
+        val filter = android.content.IntentFilter("com.dnyr.ai.TERMUX_RESULT")
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(terminalReceiver, filter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(terminalReceiver, filter)
         setContent {
             DnyrApp(
                 apiKeySaved = secrets.getApiKey().isNotBlank(),
@@ -63,6 +79,8 @@ class MainActivity : ComponentActivity() {
                 accessibilityEnabled = { isAccessibilityServiceEnabled(this, ComponentName(this, com.dnyr.ai.automation.DnyrAccessibilityService::class.java)) },
                 runLocalCommand = ::runCommand,
                 openTermux = ::openTermux,
+                runTermuxCommand = ::runTermuxCommand,
+                terminalOutput = { terminalOutput.value },
                 readFile = { uri -> contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty() },
                 writeFile = { uri, content -> contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(content) } ?: error("تعذر فتح الملف للكتابة") }
             )
@@ -114,6 +132,32 @@ class MainActivity : ComponentActivity() {
         }
         return "$label مش متثبت على الجهاز."
     }
+    private fun runTermuxCommand(command: String): String {
+        if (command.isBlank()) return "اكتب أمرًا أولًا."
+        return try {
+            val callback = Intent("com.dnyr.ai.TERMUX_RESULT").setPackage(packageName)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            val pending = PendingIntent.getBroadcast(this, (System.currentTimeMillis() % Int.MAX_VALUE).toInt(), callback, flags)
+            val intent = Intent("com.termux.RUN_COMMAND").apply {
+                setClassName("com.termux", "com.termux.app.RunCommandService")
+                putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+                putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-lc", command))
+                putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+                putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", pending)
+            }
+            startService(intent)
+            "تم إرسال الأمر إلى Termux. انتظر النتيجة بالأسفل."
+        } catch (e: SecurityException) {
+            "امنح DNYR AI صلاحية Run commands in Termux environment وفعّل allow-external-apps=true داخل Termux."
+        } catch (e: Exception) { "تعذر تشغيل Termux: " + (e.localizedMessage ?: "تأكد من تثبيته") }
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(terminalReceiver) } catch (_: Exception) {}
+        super.onDestroy()
+    }
+
     private fun openTermux() {
         val intent = packageManager.getLaunchIntentForPackage("com.termux")
         if (intent != null) startActivity(intent)
@@ -136,11 +180,15 @@ private fun DnyrApp(
     accessibilityEnabled: () -> Boolean,
     runLocalCommand: (String) -> String,
     openTermux: () -> Unit,
+    runTermuxCommand: (String) -> String,
+    terminalOutput: () -> String,
     readFile: (Uri) -> String,
     writeFile: (Uri, String) -> Unit
 ) {
     var tab by remember { mutableStateOf("المحادثة") }
     var input by remember { mutableStateOf("") }
+    var terminalCommand by remember { mutableStateOf("") }
+    var terminalStatus by remember { mutableStateOf("") }
     var apiKey by remember { mutableStateOf("") }
     var githubToken by remember { mutableStateOf("") }
     var githubBusy by remember { mutableStateOf(false) }
