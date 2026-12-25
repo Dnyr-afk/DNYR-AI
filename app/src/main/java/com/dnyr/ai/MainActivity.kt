@@ -56,6 +56,9 @@ class MainActivity : ComponentActivity() {
                 githubTokenSaved = secrets.getGitHubToken().isNotBlank(),
                 saveGithubToken = { secrets.saveGitHubToken(it) },
                 loadGithubRepos = { github.repositories(secrets.getGitHubToken()) },
+                loadGithubContents = { repository, path, branch -> github.contents(secrets.getGitHubToken(), repository, path, branch) },
+                readGithubFile = { repository, path, branch -> github.readFile(secrets.getGitHubToken(), repository, path, branch) },
+                writeGithubFile = { repository, path, branch, content, sha, message -> github.writeFile(secrets.getGitHubToken(), repository, path, branch, content, sha, message) },
                 openAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 accessibilityEnabled = { isAccessibilityServiceEnabled(this, ComponentName(this, com.dnyr.ai.automation.DnyrAccessibilityService::class.java)) },
                 runLocalCommand = ::runCommand,
@@ -126,6 +129,9 @@ private fun DnyrApp(
     githubTokenSaved: Boolean,
     saveGithubToken: (String) -> Unit,
     loadGithubRepos: suspend () -> Result<List<GithubRepository>>,
+    loadGithubContents: suspend (String, String, String) -> Result<List<GithubEntry>>,
+    readGithubFile: suspend (String, String, String) -> Result<Pair<String, String>>,
+    writeGithubFile: suspend (String, String, String, String, String?, String) -> Result<String>,
     openAccessibility: () -> Unit,
     accessibilityEnabled: () -> Boolean,
     runLocalCommand: (String) -> String,
@@ -140,6 +146,12 @@ private fun DnyrApp(
     var githubBusy by remember { mutableStateOf(false) }
     var githubError by remember { mutableStateOf("") }
     var repositories by remember { mutableStateOf(emptyList<GithubRepository>()) }
+    var selectedRepository by remember { mutableStateOf<GithubRepository?>(null) }
+    var remoteEntries by remember { mutableStateOf(emptyList<GithubEntry>()) }
+    var remotePath by remember { mutableStateOf("") }
+    var remoteSha by remember { mutableStateOf<String?>(null) }
+    var remoteBusy by remember { mutableStateOf(false) }
+    var remoteMessage by remember { mutableStateOf("") }
     var hasApiKey by remember { mutableStateOf(apiKeySaved) }
     var hasGithubToken by remember { mutableStateOf(githubTokenSaved) }
     var busy by remember { mutableStateOf(false) }
@@ -241,42 +253,52 @@ private fun DnyrApp(
                         BasicTextField(value = fileText, onValueChange = { fileText = it }, modifier = Modifier.fillMaxSize().weight(1f).background(Color(0xFF121A22), RoundedCornerShape(12.dp)).padding(12.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFFEAF2F7), fontSize = 13.sp))
                     }
                     "GitHub" -> {
-                        Text("مستودعات GitHub", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("اربط حسابك باستخدام Personal Access Token. لا تشارك الرمز.", color = Color(0xFF91A4B4), fontSize = 12.sp)
-                        Spacer(Modifier.height(8.dp))
-                        Button(enabled = hasGithubToken && !githubBusy, onClick = {
-                            githubBusy = true
-                            githubError = ""
-                            scope.launch {
-                                val result = loadGithubRepos()
-                                result.fold(
-                                    onSuccess = { repositories = it },
-                                    onFailure = { githubError = it.message ?: "تعذر تحميل المستودعات" }
-                                )
-                                githubBusy = false
-                            }
-                        }) {
-                            Text(if (githubBusy) "جارٍ التحميل..." else "تحديث المستودعات")
-                        }
-                        if (!hasGithubToken) {
-                            Text("أضف GitHub Token من الإعدادات أولًا.", color = Color(0xFFFFC078), fontSize = 12.sp)
-                        }
-                        if (githubError.isNotBlank()) {
-                            Text(githubError, color = Color(0xFFFF8A80), fontSize = 12.sp)
-                        }
-                        LazyColumn(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(repositories) { repo ->
-                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121A22))) {
-                                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                                        Text(repo.fullName, color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)
-                                        Text(repo.description.ifBlank { "بدون وصف" }, color = Color(0xFFB0BEC5), fontSize = 12.sp)
-                                        Text("الفرع الافتراضي: ${repo.branch}", color = Color(0xFF718392), fontSize = 11.sp)
-                                    }
+                        Text("GitHub Code Workspace", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("تصفح الملفات وعدّلها وارفع Commit مباشرة إلى الفرع المحدد.", color = Color(0xFF91A4B4), fontSize = 12.sp)
+                        if (selectedRepository == null) {
+                            Button(enabled = hasGithubToken && !githubBusy, onClick = {
+                                githubBusy = true
+                                scope.launch {
+                                    loadGithubRepos().fold(onSuccess = { repositories = it }, onFailure = { githubError = it.message ?: "تعذر تحميل المستودعات" })
+                                    githubBusy = false
+                                }
+                            }) { Text(if (githubBusy) "جارٍ التحميل..." else "تحميل مستودعاتي") }
+                            if (!hasGithubToken) Text("أضف GitHub Token من الإعدادات.", color = Color(0xFFFFC078))
+                            if (githubError.isNotBlank()) Text(githubError, color = Color(0xFFFF8A80))
+                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(repositories) { repo ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121A22)), onClick = {
+                                        selectedRepository = repo
+                                        remotePath = ""
+                                        remoteBusy = true
+                                        scope.launch {
+                                            loadGithubContents(repo.fullName, "", repo.branch).fold(onSuccess = { remoteEntries = it }, onFailure = { remoteMessage = it.message ?: "تعذر فتح المستودع" })
+                                            remoteBusy = false
+                                        }
+                                    }) { Column(Modifier.fillMaxWidth().padding(12.dp)) { Text(repo.fullName, color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold); Text(repo.description.ifBlank { "بدون وصف" }, color = Color.LightGray, fontSize = 12.sp); Text("Branch: ${repo.branch}", color = Color.Gray, fontSize = 10.sp) } }
                                 }
                             }
+                        } else {
+                            val repo = selectedRepository!!
+                            Row(verticalAlignment = Alignment.CenterVertically) { TextButton(onClick = { selectedRepository = null; remoteSha = null }) { Text("← المستودعات") }; Text(repo.fullName, color = Color(0xFF63E6BE), fontSize = 11.sp) }
+                            Text("Branch: ${repo.branch}", color = Color.Gray, fontSize = 11.sp)
+                            OutlinedTextField(value = remotePath, onValueChange = { remotePath = it }, modifier = Modifier.fillMaxWidth(), label = { Text("مسار الملف أو المجلد") }, singleLine = true)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Button(enabled = !remoteBusy, onClick = { remoteBusy = true; scope.launch { loadGithubContents(repo.fullName, remotePath, repo.branch).fold(onSuccess = { remoteEntries = it; remoteSha = null; remoteMessage = "تم تحميل المسار" }, onFailure = { remoteMessage = it.message ?: "تعذر التحميل" }); remoteBusy = false } }) { Text("فتح المسار") }
+                                OutlinedButton(onClick = { remotePath = remotePath.substringBeforeLast("/", ""); remoteSha = null }) { Text("المجلد السابق") }
+                            }
+                            if (remoteBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            if (remoteMessage.isNotBlank()) Text(remoteMessage, color = Color(0xFF91A4B4), fontSize = 11.sp)
+                            LazyColumn(Modifier.weight(0.7f).fillMaxWidth()) { items(remoteEntries) { entry ->
+                                TextButton(onClick = {
+                                    if (entry.type == "dir") { remotePath = entry.path; remoteBusy = true; scope.launch { loadGithubContents(repo.fullName, entry.path, repo.branch).fold(onSuccess = { remoteEntries = it; remoteSha = null }, onFailure = { remoteMessage = it.message ?: "تعذر فتح المجلد" }); remoteBusy = false } }
+                                    else { remoteBusy = true; scope.launch { readGithubFile(repo.fullName, entry.path, repo.branch).fold(onSuccess = { pair -> fileText = pair.first; remoteSha = pair.second; remotePath = entry.path; fileName = entry.path; remoteMessage = "تم فتح الملف. عدّل ثم ارفع Commit." }, onFailure = { remoteMessage = it.message ?: "تعذر قراءة الملف" }); remoteBusy = false } }
+                                }, modifier = Modifier.fillMaxWidth()) { Text((if (entry.type == "dir") "📁 " else "📄 ") + entry.name, color = Color.White) }
+                            } }
+                            Text("المحرر: $fileName", color = Color(0xFF63E6BE), fontSize = 11.sp)
+                            BasicTextField(value = fileText, onValueChange = { fileText = it }, modifier = Modifier.fillMaxWidth().weight(1f).background(Color(0xFF121A22), RoundedCornerShape(10.dp)).padding(10.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp))
+                            Button(enabled = !remoteBusy && remotePath.isNotBlank() && remoteSha != null, onClick = { remoteBusy = true; scope.launch { writeGithubFile(repo.fullName, remotePath, repo.branch, fileText, remoteSha, "Update $remotePath via DNYR AI").fold(onSuccess = { remoteSha = it; remoteMessage = "تم إنشاء Commit بنجاح." }, onFailure = { remoteMessage = it.message ?: "فشل الرفع" }); remoteBusy = false } }, modifier = Modifier.fillMaxWidth()) { Text("Commit التعديلات إلى GitHub") }
+                            Text("حاليًا تعديل الملفات الموجودة فقط؛ إنشاء ملف جديد غير متاح بعد.", color = Color.Gray, fontSize = 10.sp)
                         }
                     }
                     "Terminal" -> {
