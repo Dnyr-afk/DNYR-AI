@@ -26,3 +26,7 @@ GitHub Actions builds ` :app:assembleDebug ` on pushes and pull requests to main
 - The accessibility service is opt-in and currently performs no screen reading, tapping, typing, or background monitoring.
 - This release does not yet implement GitHub account operations, autonomous multi-step device control, APK build orchestration, Trading Agent, or Video Studio.
 - Do not share API keys or commit credentials to GitHub.
+
+
+## Validation
+Every source update is built by the repository's Android CI workflow. A successful APK assembly is required before publishing a build artifact.
