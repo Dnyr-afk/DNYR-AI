@@ -1,4 +1,4 @@
-name: DNYR AI Android Build
+name: DNYR AI Android Build and Video Editor
 
 on:
   push:
