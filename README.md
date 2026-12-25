@@ -9,8 +9,9 @@ Arabic-first Android developer companion for AI chat, GitHub source editing, loc
 - Local text/code file open, edit, and save through Android Storage Access Framework.
 - GitHub repository listing, directory browsing, file reading, and direct file create/update commits through GitHub Contents API.
 - Termux command bridge: send a user-entered shell command to Termux and receive stdout/stderr and exit code back in DNYR AI.
-- Local device actions: launch selected apps, open selected system settings, browser search, camera, and dialer preparation.
-- Optional AccessibilityService: on explicit user request, reads visible accessibility labels locally and can click a visible matching text label. It does not persist or upload screen text. Gesture control, arbitrary typing, reliable multi-step automation, and universal app compatibility are not implemented.
+- Chat-routed explicit device commands: messages beginning with supported action phrases (for example, “افتح انستا”, “افتح واتساب”, “ارجع”, “اقرأ الشاشة”, “اضغط على …”) are sent to the on-device action router instead of being answered as ordinary Gemini chat.
+- Local device actions: launch selected apps, open selected system settings (including Accessibility settings), browser search, camera, and dialer preparation.
+- Optional AccessibilityService: on explicit user request, reads visible accessibility labels locally and can click a visible matching text label. It does not persist or upload screen text. The service must be enabled manually in Android Accessibility settings. Gesture control, arbitrary typing, reliable multi-step automation, and universal app compatibility are not implemented.
 
 ## Setup
 1. Install the APK.
@@ -24,4 +25,4 @@ Arabic-first Android developer companion for AI chat, GitHub source editing, loc
 GitHub Actions runs `gradle :app:assembleDebug --no-daemon` on pushes and pull requests to `main`. Artifact: `DNYR-AI-debug`.
 
 ## Explicit limitations
-This release does not yet provide a full local Git clone/pull/push client, autonomous multi-step screen control, gesture control, arbitrary typing, robust project-wide code indexing/refactoring, APK builds directly inside the app, or Trading Agent / Video Studio. GitHub file edits use the Contents API and create one commit per file. Termux must be separately installed and configured; commands are executed in the user's Termux environment and may access files and data available to that environment. Review commands before running them.
+This release does not yet provide a full local Git clone/pull/push client, autonomous multi-step screen control, gesture control, arbitrary typing, robust project-wide code indexing/refactoring, APK builds directly inside the app, or Trading Agent / Video Studio. Chat-routed actions only execute the supported explicit commands; ordinary conversational requests remain Gemini responses. Opening apps and reading/clicking visible labels is not equivalent to full remote-control access. GitHub file edits use the Contents API and create one commit per file. Termux must be separately installed and configured; commands are executed in the user's Termux environment and may access files and data available to that environment. Review commands before running them.
