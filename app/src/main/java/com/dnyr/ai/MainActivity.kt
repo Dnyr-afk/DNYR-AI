@@ -350,11 +350,18 @@ private fun DnyrApp(
                         }
                     }
                     "Terminal" -> {
-                        Text("Terminal bridge", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("تشغيل بيئة Termux على الجهاز للمهام البرمجية. الطرفية نفسها تعمل داخل تطبيق Termux.", color = Color(0xFF91A4B4), fontSize = 13.sp)
-                        Spacer(Modifier.height(14.dp))
-                        Button(onClick = openTermux, modifier = Modifier.fillMaxWidth()) { Text("فتح / تثبيت Termux") }
-                        Text("بعد تثبيت Termux يمكنك استخدامه لتشغيل Git وPython وNode.js وGradle حسب الحزم المتاحة.", color = Color(0xFF91A4B4), fontSize = 12.sp)
+                        Text("Termux Command Bridge", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("تشغيل أوامر حقيقية داخل Termux وإظهار المخرجات هنا. كل أمر لا يعمل إلا بعد ضغطك على تشغيل.", color = Color(0xFF91A4B4), fontSize = 12.sp)
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(value = terminalCommand, onValueChange = { terminalCommand = it }, modifier = Modifier.fillMaxWidth(), label = { Text("اكتب أمر Shell") }, minLines = 2)
+                        Button(onClick = { terminalStatus = runTermuxCommand(terminalCommand) }, modifier = Modifier.fillMaxWidth()) { Text("تشغيل الأمر في Termux") }
+                        OutlinedButton(onClick = openTermux, modifier = Modifier.fillMaxWidth()) { Text("فتح Termux") }
+                        if (terminalStatus.isNotBlank()) Text(terminalStatus, color = Color(0xFFFFC078), fontSize = 11.sp)
+                        Text("المخرجات", color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)
+                        Surface(Modifier.fillMaxWidth().weight(1f), color = Color(0xFF05080B), shape = RoundedCornerShape(10.dp)) {
+                            Text(terminalOutput(), Modifier.fillMaxSize().padding(10.dp).verticalScroll(rememberScrollState()), color = Color(0xFFB7E4C7), fontSize = 11.sp)
+                        }
+                        Text("المتطلبات: تثبيت Termux، منح DNYR AI صلاحية Run commands in Termux environment، وتفعيل allow-external-apps=true في ~/.termux/termux.properties. لا تشغّل أوامر لا تفهمها.", color = Color.Gray, fontSize = 10.sp)
                     }
                     "الجهاز" -> {
                         Text("تكامل الجهاز", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
