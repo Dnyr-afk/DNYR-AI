@@ -250,7 +250,7 @@ private fun has(value: String, vararg terms: String): Boolean {
     }
     private fun openAppByName(requestedName: String): String {
         val wanted = normalizeArabic(requestedName)
-            .removePrefix("تطبيق ").removePrefix("برنامج ").trim()
+            .removePrefix("على ").removePrefix("في ").removePrefix("تطبيق ").removePrefix("برنامج ").trim()
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val matches = packageManager.queryIntentActivities(launcher, 0)
         val best = matches.firstOrNull { info ->
@@ -259,7 +259,8 @@ private fun has(value: String, vararg terms: String): Boolean {
         }
         val packageName = best?.activityInfo?.packageName
         val launchIntent = packageName?.let { packageManager.getLaunchIntentForPackage(it) }
-        return if (launchIntent != null) launch(launchIntent, "فتحت تطبيق ${best.loadLabel(packageManager)}.")
+        val label = best?.loadLabel(packageManager)?.toString() ?: requestedName
+        return if (launchIntent != null) launch(launchIntent, "فتحت تطبيق $label.")
         else "ملقتش تطبيق مثبت باسم «$requestedName». جرّب الاسم الظاهر تحت أيقونته."
     }
 
