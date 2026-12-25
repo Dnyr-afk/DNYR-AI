@@ -239,7 +239,46 @@ private fun DnyrApp(
                         Spacer(Modifier.height(8.dp))
                         BasicTextField(value = fileText, onValueChange = { fileText = it }, modifier = Modifier.fillMaxSize().weight(1f).background(Color(0xFF121A22), RoundedCornerShape(12.dp)).padding(12.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFFEAF2F7), fontSize = 13.sp))
                     }
-                    "GitHub" -> {\n                        Text("مستودعات GitHub", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)\n                        Text("اربط حسابك باستخدام Personal Access Token. لا تشارك الرمز.", color = Color(0xFF91A4B4), fontSize = 12.sp)\n                        Spacer(Modifier.height(8.dp))\n                        Button(enabled = hasGithubToken && !githubBusy, onClick = {\n                            githubBusy = true; githubError = ""\n                            scope.launch {\n                                val result = loadGithubRepos()\n                                result.fold(onSuccess = { repositories = it }, onFailure = { githubError = it.message ?: "تعذر تحميل المستودعات" })\n                                githubBusy = false\n                            }\n                        }) { Text(if (githubBusy) "جارٍ التحميل..." else "تحديث المستودعات") }\n                        if (!hasGithubToken) Text("أضف GitHub Token من الإعدادات أولًا.", color = Color(0xFFFFC078), fontSize = 12.sp)\n                        if (githubError.isNotBlank()) Text(githubError, color = Color(0xFFFF8A80), fontSize = 12.sp)\n                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n                            items(repositories) { repo ->\n                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121A22))) {\n                                    Column(Modifier.fillMaxWidth().padding(12.dp)) {\n                                        Text(repo.fullName, color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)\n                                        Text(repo.description.ifBlank { "بدون وصف" }, color = Color(0xFFB0BEC5), fontSize = 12.sp)\n                                        Text("الفرع الافتراضي: ${repo.branch}", color = Color(0xFF718392), fontSize = 11.sp)\n                                    }\n                                }\n                            }\n                        }\n                    }\n                    "Terminal" -> {
+                    "GitHub" -> {
+                        Text("مستودعات GitHub", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("اربط حسابك باستخدام Personal Access Token. لا تشارك الرمز.", color = Color(0xFF91A4B4), fontSize = 12.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Button(enabled = hasGithubToken && !githubBusy, onClick = {
+                            githubBusy = true
+                            githubError = ""
+                            scope.launch {
+                                val result = loadGithubRepos()
+                                result.fold(
+                                    onSuccess = { repositories = it },
+                                    onFailure = { githubError = it.message ?: "تعذر تحميل المستودعات" }
+                                )
+                                githubBusy = false
+                            }
+                        }) {
+                            Text(if (githubBusy) "جارٍ التحميل..." else "تحديث المستودعات")
+                        }
+                        if (!hasGithubToken) {
+                            Text("أضف GitHub Token من الإعدادات أولًا.", color = Color(0xFFFFC078), fontSize = 12.sp)
+                        }
+                        if (githubError.isNotBlank()) {
+                            Text(githubError, color = Color(0xFFFF8A80), fontSize = 12.sp)
+                        }
+                        LazyColumn(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(repositories) { repo ->
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121A22))) {
+                                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                                        Text(repo.fullName, color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)
+                                        Text(repo.description.ifBlank { "بدون وصف" }, color = Color(0xFFB0BEC5), fontSize = 12.sp)
+                                        Text("الفرع الافتراضي: ${repo.branch}", color = Color(0xFF718392), fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    "Terminal" -> {
                         Text("Terminal bridge", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("تشغيل بيئة Termux على الجهاز للمهام البرمجية. الطرفية نفسها تعمل داخل تطبيق Termux.", color = Color(0xFF91A4B4), fontSize = 13.sp)
                         Spacer(Modifier.height(14.dp))
