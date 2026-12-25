@@ -4,18 +4,42 @@ import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * User-authorized bridge for visible, on-device UI automation.
- * Do not add hidden monitoring or bypass Android security boundaries here.
+ * Explicit navigation bridge. It performs only the named Android global actions.
+ * It does not inspect screen contents, monitor other apps, click, or type.
  */
 class DnyrAccessibilityService : AccessibilityService() {
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        activeService = this
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Events are intentionally not persisted. Task-specific processing will be added
-        // behind an explicit, visible execution session.
+        // No event content is collected or retained.
     }
 
     override fun onInterrupt() = Unit
 
-    fun goBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
+    private fun performNamedAction(action: String): Boolean {
+        val globalAction = when (action) {
+            "back" -> GLOBAL_ACTION_BACK
+            "home" -> GLOBAL_ACTION_HOME
+            "notifications" -> GLOBAL_ACTION_NOTIFICATIONS
+            "quick_settings" -> GLOBAL_ACTION_QUICK_SETTINGS
+            "recents" -> GLOBAL_ACTION_RECENTS
+            else -> return false
+        }
+        return performGlobalAction(globalAction)
+    }
 
-    fun goHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        if (activeService === this) activeService = null
+        return super.onUnbind(intent)
+    }
+
+    companion object {
+        @Volatile private var activeService: DnyrAccessibilityService? = null
+
+        fun perform(action: String): Boolean =
+            activeService?.performNamedAction(action) ?: false
+    }
 }
