@@ -1,5 +1,6 @@
 package com.dnyr.ai
 
+import com.posthog.PostHog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -8,9 +9,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class GeminiClient {
-    suspend fun ask(apiKey: String, prompt: String, history: List<Pair<String, String>>): String = withContext(Dispatchers.IO) {
+    suspend fun ask(apiKey: String, prompt: String, history: List<Pair<String, String>>, purpose: String = "chat"): String = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) return@withContext "أضف مفتاح Gemini API من الإعدادات أولًا."
         var connection: HttpURLConnection? = null
+        var statusCode = -1
+        var errorType: String? = null
         try {
             val contents = JSONArray()
             history.dropWhile { it.first != "user" }.forEach { (role, text) ->
@@ -33,6 +36,7 @@ class GeminiClient {
             }
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
+            statusCode = code
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
@@ -54,8 +58,26 @@ class GeminiClient {
                 }
             }.ifBlank { "وصل رد غير نصي من Gemini." }
         } catch (e: Exception) {
+            errorType = e.javaClass.simpleName
             "تعذر الاتصال بـ Gemini: ${e.localizedMessage ?: "تحقق من الإنترنت وحاول مجددًا"}"
-        } finally { connection?.disconnect() }
+        } finally {
+            connection?.disconnect()
+            if (errorType != null || statusCode !in 200..299) {
+                PostHog.logger.warn(
+                    "gemini request failed",
+                    mapOf("purpose" to purpose, "status_code" to statusCode, "error_type" to (errorType ?: "none"))
+                )
+            }
+            PostHog.capture(
+                "gemini_request_completed",
+                properties = mapOf(
+                    "purpose" to purpose,
+                    "success" to (errorType == null && statusCode in 200..299),
+                    "status_code" to statusCode,
+                    "error_type" to (errorType ?: "none")
+                )
+            )
+        }
     }
 
     /**
@@ -86,7 +108,7 @@ If the task needs information not supplied by the user, return {"actions":[]}.
 Do not add explanations or markdown.
 User task: $userTask
 """.trimIndent()
-        val response = ask(apiKey, instruction, emptyList())
+        val response = ask(apiKey, instruction, emptyList(), purpose = "device_plan")
         val start = response.indexOf('{')
         val end = response.lastIndexOf('}')
         if (start < 0 || end <= start) return emptyList()

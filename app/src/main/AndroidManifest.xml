@@ -16,6 +16,7 @@
         <package android:name="com.termux" />
     </queries>
     <application
+        android:name=".DnyrApplication"
         android:allowBackup="false"
         android:label="DNYR AI"
         android:icon="@mipmap/ic_launcher"
@@ -23,8 +24,8 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name=".VideoEditorActivity" android:exported="false" />
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".VideoEditorActivity" android:label="DNYR Video Studio" android:exported="false" />
+        <activity android:name=".MainActivity" android:label="DNYR AI" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

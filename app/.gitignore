@@ -1,0 +1,2 @@
+# gradle.properties is committed on purpose: it holds only the public PostHog
+# project token and host, so CI and release builds ship them. Keep secrets out of it.

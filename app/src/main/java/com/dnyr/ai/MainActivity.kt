@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import com.posthog.PostHog
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
             val exit = result?.getInt("exitCode", -1) ?: -1
             val error = result?.getString("errmsg").orEmpty()
             terminalOutput.value = (stdout + "\n" + stderr + "\n" + error + "\n[exit code: " + exit + "]").takeLast(12000)
+            PostHog.capture("termux_command_completed", properties = mapOf("exit_code" to exit, "success" to (exit == 0)))
         }
     }
 
@@ -84,7 +86,10 @@ class MainActivity : ComponentActivity() {
                 loadGithubContents = { repository, path, branch -> github.contents(secrets.getGitHubToken(), repository, path, branch) },
                 readGithubFile = { repository, path, branch -> github.readFile(secrets.getGitHubToken(), repository, path, branch) },
                 writeGithubFile = { repository, path, branch, content, sha, message -> github.writeFile(secrets.getGitHubToken(), repository, path, branch, content, sha, message) },
-                openAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                openAccessibility = {
+                    PostHog.capture("accessibility_settings_opened")
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                },
                 accessibilityEnabled = { isAccessibilityServiceEnabled(this, ComponentName(this, com.dnyr.ai.automation.DnyrAccessibilityService::class.java)) },
                 runLocalCommand = ::runCommand,
                 openTermux = ::openTermux,
@@ -120,13 +125,21 @@ class MainActivity : ComponentActivity() {
         val actions = gemini.planDeviceActions(key, task)
         if (actions.isEmpty()) return "فهمت إنك عايز أنفذ مهمة على الهاتف، لكن مقدرتش أحولها لخطوات آمنة وواضحة. وضّح التطبيق أو الخطوة الناقصة."
         val results = mutableListOf<String>()
+        var stoppedEarly = false
         for ((index, action) in actions.withIndex()) {
             val result = runCommand(action)
             results.add("${index + 1}. $action — $result")
             delay(650)
             if (result.contains("فعّل خدمة") || result.contains("خدمة التحكم غير مفعّلة") ||
-                result.contains("ملقتش عنصرًا") || result.contains("ملقتش تطبيق")) break
+                result.contains("ملقتش عنصرًا") || result.contains("ملقتش تطبيق")) {
+                stoppedEarly = true
+                break
+            }
         }
+        PostHog.capture(
+            "device_plan_executed",
+            properties = mapOf("planned_step_count" to actions.size, "executed_step_count" to results.size, "stopped_early" to stoppedEarly)
+        )
         return "نتيجة تنفيذ المهمة:\n" + results.joinToString("\n")
     }
 
@@ -286,10 +299,15 @@ private fun has(value: String, vararg terms: String): Boolean {
                 putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", pending)
             }
             startService(intent)
+            PostHog.capture("termux_command_submitted", properties = mapOf("success" to true))
             "تم إرسال الأمر إلى Termux. انتظر النتيجة بالأسفل."
         } catch (e: SecurityException) {
+            PostHog.capture("termux_command_submitted", properties = mapOf("success" to false, "error_type" to e.javaClass.simpleName))
             "امنح DNYR AI صلاحية Run commands in Termux environment وفعّل allow-external-apps=true داخل Termux."
-        } catch (e: Exception) { "تعذر تشغيل Termux: " + (e.localizedMessage ?: "تأكد من تثبيته") }
+        } catch (e: Exception) {
+            PostHog.capture("termux_command_submitted", properties = mapOf("success" to false, "error_type" to e.javaClass.simpleName))
+            "تعذر تشغيل Termux: " + (e.localizedMessage ?: "تأكد من تثبيته")
+        }
     }
 
     override fun onDestroy() {
@@ -360,12 +378,25 @@ private fun DnyrApp(
             fileText = readFile(uri)
             fileName = uri.lastPathSegment ?: "ملف مفتوح"
             status = "تم فتح الملف"
-            tab = "المشاريع"        } catch (e: Exception) { status = "فشل فتح الملف: ${e.message}" }    }
+            PostHog.capture("local_file_opened", properties = mapOf("success" to true))
+            tab = "المشاريع"        } catch (e: Exception) {
+            PostHog.capture("local_file_opened", properties = mapOf("success" to false, "error_type" to e.javaClass.simpleName))
+            status = "فشل فتح الملف: ${e.message}"
+        }    }
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) input = spoken
+        if (!spoken.isNullOrBlank()) {
+            input = spoken
+            PostHog.capture("voice_input_captured")
+        }
     }
     val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri != null) try { writeFile(uri, fileText); status = "تم حفظ الملف" } catch (e: Exception) { status = "فشل الحفظ: ${e.message}" }
+        if (uri != null) try {
+            writeFile(uri, fileText); status = "تم حفظ الملف"
+            PostHog.capture("local_file_saved", properties = mapOf("success" to true))
+        } catch (e: Exception) {
+            PostHog.capture("local_file_saved", properties = mapOf("success" to false, "error_type" to e.javaClass.simpleName))
+            status = "فشل الحفظ: ${e.message}"
+        }
     }
 
     MaterialTheme(
@@ -443,6 +474,12 @@ private fun DnyrApp(
                                 val q = input.trim()
                                 if (q.isNotEmpty()) {
                                     input = ""; messages.add(ChatMessage(q, true))
+                                    val route = when {
+                                        isDeviceActionRequest(q) && !requiresAiDevicePlan(q) -> "local_command"
+                                        hasApiKey -> "assistant"
+                                        else -> "local_fallback"
+                                    }
+                                    PostHog.capture("chat_message_sent", properties = mapOf("route" to route, "has_api_key" to hasApiKey))
                                     if (isDeviceActionRequest(q) && !requiresAiDevicePlan(q)) {
                                         val result = runLocalCommand(q)
                                         messages.add(ChatMessage(result, false))
@@ -569,14 +606,24 @@ private fun DnyrApp(
                         Spacer(Modifier.height(12.dp))
                         OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Gemini API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                         Button(onClick = {
-                            if (apiKey.trim().isNotEmpty()) { saveApiKey(apiKey.trim()); apiKey = ""; hasApiKey = true; status = "تم حفظ المفتاح مشفرًا" }
+                            if (apiKey.trim().isNotEmpty()) {
+                                saveApiKey(apiKey.trim())
+                                PostHog.capture("gemini_api_key_saved", properties = mapOf("is_replacement" to hasApiKey))
+                                apiKey = ""; hasApiKey = true; status = "تم حفظ المفتاح مشفرًا"
+                            }
                         }, modifier = Modifier.fillMaxWidth()) { Text("حفظ المفتاح") }
                         Text(if (hasApiKey) "يوجد مفتاح محفوظ." else "لا يوجد مفتاح محفوظ.", color = if (hasApiKey) Color(0xFF63E6BE) else Color(0xFFFFC078), fontSize = 12.sp)
                         Text("لا تضع المفتاح داخل GitHub أو تشاركه مع أي شخص. استخدام Gemini يتطلب اتصال إنترنت وقد يخضع لحدود Google.", color = Color(0xFF91A4B4), fontSize = 12.sp)
                         Spacer(Modifier.height(18.dp))
                         Text("GitHub Personal Access Token", color = Color.White, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = githubToken, onValueChange = { githubToken = it }, modifier = Modifier.fillMaxWidth(), label = { Text("GitHub token") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                        Button(onClick = { if (githubToken.isNotBlank()) { saveGithubToken(githubToken.trim()); githubToken = ""; hasGithubToken = true; status = "تم حفظ GitHub Token مشفرًا" } }, modifier = Modifier.fillMaxWidth()) { Text("حفظ GitHub Token") }
+                        Button(onClick = {
+                            if (githubToken.isNotBlank()) {
+                                saveGithubToken(githubToken.trim())
+                                PostHog.capture("github_token_saved", properties = mapOf("is_replacement" to hasGithubToken))
+                                githubToken = ""; hasGithubToken = true; status = "تم حفظ GitHub Token مشفرًا"
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("حفظ GitHub Token") }
                         Text(if (hasGithubToken) "يوجد GitHub Token محفوظ." else "لا يوجد GitHub Token محفوظ.", color = if (hasGithubToken) Color(0xFF63E6BE) else Color(0xFFFFC078), fontSize = 12.sp)
                         Text("للتصفح فقط: Metadata وContents Read-only. للرفع: Contents Read and write للمستودعات المطلوبة فقط. لا تمنح صلاحيات إدارة أو حذف.", color = Color(0xFF91A4B4), fontSize = 11.sp)
                     }
