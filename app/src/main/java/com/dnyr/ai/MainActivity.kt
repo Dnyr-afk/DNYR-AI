@@ -40,16 +40,21 @@ private data class ChatMessage(val text: String, val fromUser: Boolean)
 class MainActivity : ComponentActivity() {
     private lateinit var secrets: SecretStore
     private lateinit var gemini: GeminiClient
+    private lateinit var github: GitHubClient
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         secrets = SecretStore(this)
         gemini = GeminiClient()
+        github = GitHubClient()
         setContent {
             DnyrApp(
                 apiKeySaved = secrets.getApiKey().isNotBlank(),
                 saveApiKey = { secrets.saveApiKey(it) },
                 askAi = { prompt, history -> gemini.ask(secrets.getApiKey(), prompt, history) },
+                githubTokenSaved = secrets.getGitHubToken().isNotBlank(),
+                saveGithubToken = { secrets.saveGitHubToken(it) },
+                loadGithubRepos = { github.repositories(secrets.getGitHubToken()) },
                 openAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 accessibilityEnabled = { isAccessibilityServiceEnabled(this, ComponentName(this, com.dnyr.ai.automation.DnyrAccessibilityService::class.java)) },
                 runLocalCommand = ::runCommand,
@@ -117,6 +122,9 @@ private fun DnyrApp(
     apiKeySaved: Boolean,
     saveApiKey: (String) -> Unit,
     askAi: suspend (String, List<Pair<String, String>>) -> String,
+    githubTokenSaved: Boolean,
+    saveGithubToken: (String) -> Unit,
+    loadGithubRepos: suspend () -> Result<List<GithubRepository>>,
     openAccessibility: () -> Unit,
     accessibilityEnabled: () -> Boolean,
     runLocalCommand: (String) -> String,
