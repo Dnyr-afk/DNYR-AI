@@ -226,11 +226,19 @@ private fun DnyrApp(
         if (uri != null) try { writeFile(uri, fileText); status = "تم حفظ الملف" } catch (e: Exception) { status = "فشل الحفظ: ${e.message}" }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFF63E6BE), secondary = Color(0xFF80CBC4),
-        background = Color(0xFF090D12), surface = Color(0xFF121A22),
-        onBackground = Color(0xFFEAF2F7), onSurface = Color(0xFFEAF2F7)
-    )) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Color(0xFF63E6BE), secondary = Color(0xFF80CBC4),
+            background = Color(0xFF090D12), surface = Color(0xFF121A22),
+            onBackground = Color(0xFFEAF2F7), onSurface = Color(0xFFEAF2F7),
+            surfaceVariant = Color(0xFF1A2630), outline = Color(0xFF344653)
+        ),
+        shapes = Shapes(
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(22.dp)
+        )
+    ) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF090D12)) {
             Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -243,7 +251,23 @@ private fun DnyrApp(
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                     listOf("المحادثة", "المشاريع", "Terminal", "GitHub", "الجهاز", "الإعدادات").forEach { item ->
-                        FilterChip(selected = tab == item, onClick = { tab = item }, label = { Text(item, fontSize = 10.sp) })
+                        FilterChip(
+                            selected = tab == item,
+                            onClick = { tab = item },
+                            label = { Text(item, fontSize = 11.sp, fontWeight = if (tab == item) FontWeight.SemiBold else FontWeight.Medium) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF164C40),
+                                selectedLabelColor = Color(0xFF8FF5D8),
+                                containerColor = Color(0xFF121A22),
+                                labelColor = Color(0xFFB8C7D2)
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = tab == item,
+                                borderColor = Color(0xFF2B3945),
+                                selectedBorderColor = Color(0xFF63E6BE)
+                            )
+                        )
                     }
                 }
                 Spacer(Modifier.height(10.dp))
