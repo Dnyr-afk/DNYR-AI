@@ -177,8 +177,7 @@ class MainActivity : ComponentActivity() {
                     val target = raw.substringAfter(' ').substringAfter(' ').trim()
                     if (target.isBlank()) "حدد اسم العنصر اللي عايز تضغط عليه."
                     else if (com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText(target)) "ضغطت على «$target»."
-                    else "ملقتش عنصرًا ظاهرًا قابلًا للضغط باسم «$target». اطلب «اقرأ الشاشة» للتأكد من النص الظاهر."
-                }
+                    else "ملقتش عنصرًا ظاهرًا قابلًا للضغط باسم «$target». اطلب «اقرأ الشاشة» للتأكد من النص الظاهر."                }
                 has(text, "ادخل الحالات", "افتح الحالات", "الحالات", "التحديثات") -> {
                     val ok = com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("الحالات") ||                        com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("التحديثات")
                     if (ok) "تم الضغط على تبويب الحالات/التحديثات." else "مش لاقي تبويب الحالات ظاهرًا. افتح التطبيق أولًا واطلب «اقرأ الشاشة»."
@@ -357,13 +356,13 @@ private fun DnyrApp(
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) try {
             fileText = readFile(uri)
-            fileName = uri.lastPathSegment ?: "ملف مفتوح"
-            status = "تم فتح الملف"
+            fileName = uri.lastPathSegment ?: "ملف مفتوح"            status = "تم فتح الملف"
             tab = "المشاريع"
         } catch (e: Exception) { status = "فشل فتح الملف: ${e.message}" }
     }
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()        if (!spoken.isNullOrBlank()) input = spoken
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) input = spoken
     }
     val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) try { writeFile(uri, fileText); status = "تم حفظ الملف" } catch (e: Exception) { status = "فشل الحفظ: ${e.message}" }
@@ -537,12 +536,12 @@ private fun DnyrApp(
                     }
                     "Terminal" -> {
                         Text("Termux Command Bridge", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("تشغيل أوامر حقيقية داخل Termux وإظهار المخرجات هنا. كل أمر لا يعمل إلا بعد ضغطك على تشغيل.", color = Color(0xFF91A4B4), fontSize = 12.sp)
-                        Spacer(Modifier.height(8.dp))
+                        Text("تشغيل أوامر حقيقية داخل Termux وإظهار المخرجات هنا. كل أمر لا يعمل إلا بعد ضغطك على تشغيل.", color = Color(0xFF91A4B4), fontSize = 12.sp)                        Spacer(Modifier.height(8.dp))
                         OutlinedTextField(value = terminalCommand, onValueChange = { terminalCommand = it }, modifier = Modifier.fillMaxWidth(), label = { Text("اكتب أمر Shell") }, minLines = 2)
                         Button(onClick = { terminalStatus = runTermuxCommand(terminalCommand) }, modifier = Modifier.fillMaxWidth()) { Text("تشغيل الأمر في Termux") }
                         OutlinedButton(onClick = openTermux, modifier = Modifier.fillMaxWidth()) { Text("فتح Termux") }
-                        if (terminalStatus.isNotBlank()) Text(terminalStatus, color = Color(0xFFFFC078), fontSize = 11.sp)                        Text("المخرجات", color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)
+                        if (terminalStatus.isNotBlank()) Text(terminalStatus, color = Color(0xFFFFC078), fontSize = 11.sp)
+                        Text("المخرجات", color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)
                         Surface(Modifier.fillMaxWidth().weight(1f), color = Color(0xFF05080B), shape = RoundedCornerShape(10.dp)) {
                             Text(terminalOutput(), Modifier.fillMaxSize().padding(10.dp).verticalScroll(rememberScrollState()), color = Color(0xFFB7E4C7), fontSize = 11.sp)
                         }
