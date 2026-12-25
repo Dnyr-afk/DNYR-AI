@@ -395,7 +395,7 @@ private fun DnyrApp(
                         OutlinedTextField(value = githubToken, onValueChange = { githubToken = it }, modifier = Modifier.fillMaxWidth(), label = { Text("GitHub token") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                         Button(onClick = { if (githubToken.isNotBlank()) { saveGithubToken(githubToken.trim()); githubToken = ""; hasGithubToken = true; status = "تم حفظ GitHub Token مشفرًا" } }, modifier = Modifier.fillMaxWidth()) { Text("حفظ GitHub Token") }
                         Text(if (hasGithubToken) "يوجد GitHub Token محفوظ." else "لا يوجد GitHub Token محفوظ.", color = if (hasGithubToken) Color(0xFF63E6BE) else Color(0xFFFFC078), fontSize = 12.sp)
-                        Text("للقراءة فقط استخدم صلاحية Metadata وContents: Read-only. لا تمنح صلاحية حذف أو إدارة المستودعات.", color = Color(0xFF91A4B4), fontSize = 11.sp)
+                        Text("للتصفح فقط: Metadata وContents Read-only. للرفع: Contents Read and write للمستودعات المطلوبة فقط. لا تمنح صلاحيات إدارة أو حذف.", color = Color(0xFF91A4B4), fontSize = 11.sp)
                     }
                 }
                 Spacer(Modifier.height(6.dp))
