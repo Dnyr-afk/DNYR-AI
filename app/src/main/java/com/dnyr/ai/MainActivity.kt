@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
             val stderr = result?.getString("stderr").orEmpty()
             val exit = result?.getInt("exitCode", -1) ?: -1
             val error = result?.getString("errmsg").orEmpty()
-            terminalOutput.value = (stdout + "\\n" + stderr + "\\n" + error + "\\n[exit code: " + exit + "]").takeLast(12000)
+            terminalOutput.value = (stdout + "\n" + stderr + "\n" + error + "\n[exit code: " + exit + "]").takeLast(12000)
         }
     }
 
@@ -460,7 +460,7 @@ private fun isDeviceActionRequest(raw: String): Boolean {
         "الانترنت", "browser", "يوتيوب", "youtube", "واتساب", "whatsapp", "تيليجرام", "telegram", "فيسبوك",
         "facebook", "انستجرام", "إنستجرام", "instagram", "ارجع", "رجوع", "للخلف", "back", "الرئيسية", "home",
         "الإشعارات", "الاشعارات", "notification shade", "الإعدادات السريعة", "الاعدادات السريعة", "quick settings",
-        "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps")
+        "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps", "تقدر تعمل ايه", "تقدر تتحكم", "التحكم في الهاتف")
     return actionWords.any(q::contains) && (targets.any(q::contains) || q.startsWith("اتصل ") || q.startsWith("كلم ") ||
         q.startsWith("ابحث عن ") || q.startsWith("دور على ") || q == "مساعدة" || q == "help")
 }
