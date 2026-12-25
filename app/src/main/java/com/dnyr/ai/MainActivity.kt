@@ -93,8 +93,8 @@ class MainActivity : ComponentActivity() {
         if (text.isEmpty()) return "اكتب أمر الأول."
         return try {
             when {
-                has(text, "مساعدة", "help", "تقدر تعمل ايه") ->
-                    "أقدر أفتح التطبيقات وإعدادات أندرويد، أبحث على الويب، وأجهز رقمًا في شاشة الاتصال. للمحادثة الذكية أضف مفتاح Gemini من الإعدادات."
+                has(text, "مساعدة", "help", "تقدر تعمل ايه", "تقدر تتحكم", "التحكم في الهاتف") ->
+                    "أقدر أنفّذ أوامر واضحة من المحادثة: فتح التطبيقات المثبتة مثل واتساب ويوتيوب، وفتح إعدادات Wi-Fi والبلوتوث والشاشة والصوت والبطارية، وفتح الكاميرا والمتصفح، وتجهيز رقم في شاشة الاتصال، والبحث على الويب. بعض التغييرات المحمية مثل تشغيل/إيقاف Wi-Fi مباشرة تحتاج تدخلك من إعدادات أندرويد. مش بنفّذ أوامر مخفية أو خطرة."
                 has(text, "الإعدادات", "الاعدادات", "settings") -> launch(Intent(Settings.ACTION_SETTINGS), "تم فتح الإعدادات.")
                 has(text, "الواي فاي", "wifi", "wi-fi") -> launch(Intent(Settings.ACTION_WIFI_SETTINGS), "فتحت إعدادات Wi-Fi.")
                 has(text, "البلوتوث", "bluetooth") -> launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "فتحت إعدادات Bluetooth.")
@@ -444,7 +444,7 @@ private fun isAccessibilityServiceEnabled(context: Context, service: ComponentNa
  */
 private fun isDeviceActionRequest(raw: String): Boolean {
     val q = raw.trim().lowercase(Locale.ROOT)
-    val actionWords = listOf("افتح", "فتح", "شغل", "شغّل", "روح", "اذهب", "اتصل", "كلم", "ابحث عن", "دور على", "مساعدة", "تقدر تعمل ايه", "help")
+    val actionWords = listOf("افتح", "فتح", "شغل", "شغّل", "روح", "اذهب", "اتصل", "كلم", "ابحث عن", "دور على", "مساعدة", "تقدر تعمل ايه", "تقدر تتحكم", "التحكم في الهاتف", "help")
     val targets = listOf("الإعدادات", "الاعدادات", "settings", "الواي فاي", "wifi", "wi-fi", "البلوتوث", "bluetooth",
         "الشاشة", "display", "الصوت", "sound", "البطارية", "battery", "الكاميرا", "camera", "المتصفح", "الإنترنت",
         "الانترنت", "browser", "يوتيوب", "youtube", "واتساب", "whatsapp", "تيليجرام", "telegram", "فيسبوك",
