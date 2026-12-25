@@ -14,7 +14,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -125,6 +127,12 @@ private fun DnyrApp(
     var tab by remember { mutableStateOf("المحادثة") }
     var input by remember { mutableStateOf("") }
     var apiKey by remember { mutableStateOf("") }
+    var githubToken by remember { mutableStateOf("") }
+    var githubBusy by remember { mutableStateOf(false) }
+    var githubError by remember { mutableStateOf("") }
+    var repositories by remember { mutableStateOf(emptyList<GithubRepository>()) }
+    var hasApiKey by remember { mutableStateOf(apiKeySaved) }
+    var hasGithubToken by remember { mutableStateOf(githubTokenSaved) }
     var busy by remember { mutableStateOf(false) }
     var enabled by remember { mutableStateOf(accessibilityEnabled()) }
     var fileText by remember { mutableStateOf("") }
@@ -139,6 +147,10 @@ private fun DnyrApp(
             status = "تم فتح الملف"
             tab = "المشاريع"
         } catch (e: Exception) { status = "فشل فتح الملف: ${e.message}" }
+    }
+    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) input = spoken
     }
     val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) try { writeFile(uri, fileText); status = "تم حفظ الملف" } catch (e: Exception) { status = "فشل الحفظ: ${e.message}" }
@@ -159,15 +171,15 @@ private fun DnyrApp(
                     Text(status, color = Color(0xFF63E6BE), fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf("المحادثة", "المشاريع", "Terminal", "الجهاز", "الإعدادات").forEach { item ->
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    listOf("المحادثة", "المشاريع", "Terminal", "GitHub", "الجهاز", "الإعدادات").forEach { item ->
                         FilterChip(selected = tab == item, onClick = { tab = item }, label = { Text(item, fontSize = 10.sp) })
                     }
                 }
                 Spacer(Modifier.height(10.dp))
                 when (tab) {
                     "المحادثة" -> {
-                        Text(if (apiKeySaved) "Gemini متصل بالمفتاح المحفوظ" else "المحادثة الذكية تحتاج مفتاح Gemini", color = if (apiKeySaved) Color(0xFF63E6BE) else Color(0xFFFFC078), fontSize = 12.sp)
+                        Text(if (hasApiKey) "Gemini متصل بالمفتاح المحفوظ" else "المحادثة الذكية تحتاج مفتاح Gemini", color = if (hasApiKey) Color(0xFF63E6BE) else Color(0xFFFFC078), fontSize = 12.sp)
                         Spacer(Modifier.height(8.dp))
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             items(messages) { m ->
@@ -185,7 +197,7 @@ private fun DnyrApp(
                                 val q = input.trim()
                                 if (q.isNotEmpty()) {
                                     input = ""; messages.add(ChatMessage(q, true))
-                                    if (apiKeySaved) {
+                                    if (hasApiKey) {
                                         busy = true
                                         scope.launch {
                                             val history = messages.dropLast(1).takeLast(12).map { (if (it.fromUser) "user" else "model") to it.text }
@@ -209,7 +221,7 @@ private fun DnyrApp(
                         Spacer(Modifier.height(8.dp))
                         BasicTextField(value = fileText, onValueChange = { fileText = it }, modifier = Modifier.fillMaxSize().weight(1f).background(Color(0xFF121A22), RoundedCornerShape(12.dp)).padding(12.dp), textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFFEAF2F7), fontSize = 13.sp))
                     }
-                    "Terminal" -> {
+                    "GitHub" -> {\n                        Text("مستودعات GitHub", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)\n                        Text("اربط حسابك باستخدام Personal Access Token. لا تشارك الرمز.", color = Color(0xFF91A4B4), fontSize = 12.sp)\n                        Spacer(Modifier.height(8.dp))\n                        Button(enabled = hasGithubToken && !githubBusy, onClick = {\n                            githubBusy = true; githubError = ""\n                            scope.launch {\n                                val result = loadGithubRepos()\n                                result.fold(onSuccess = { repositories = it }, onFailure = { githubError = it.message ?: "تعذر تحميل المستودعات" })\n                                githubBusy = false\n                            }\n                        }) { Text(if (githubBusy) "جارٍ التحميل..." else "تحديث المستودعات") }\n                        if (!hasGithubToken) Text("أضف GitHub Token من الإعدادات أولًا.", color = Color(0xFFFFC078), fontSize = 12.sp)\n                        if (githubError.isNotBlank()) Text(githubError, color = Color(0xFFFF8A80), fontSize = 12.sp)\n                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n                            items(repositories) { repo ->\n                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121A22))) {\n                                    Column(Modifier.fillMaxWidth().padding(12.dp)) {\n                                        Text(repo.fullName, color = Color(0xFF63E6BE), fontWeight = FontWeight.Bold)\n                                        Text(repo.description.ifBlank { "بدون وصف" }, color = Color(0xFFB0BEC5), fontSize = 12.sp)\n                                        Text("الفرع الافتراضي: ${repo.branch}", color = Color(0xFF718392), fontSize = 11.sp)\n                                    }\n                                }\n                            }\n                        }\n                    }\n                    "Terminal" -> {
                         Text("Terminal bridge", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text("تشغيل بيئة Termux على الجهاز للمهام البرمجية. الطرفية نفسها تعمل داخل تطبيق Termux.", color = Color(0xFF91A4B4), fontSize = 13.sp)
                         Spacer(Modifier.height(14.dp))
@@ -237,10 +249,16 @@ private fun DnyrApp(
                         Spacer(Modifier.height(12.dp))
                         OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Gemini API key") }, singleLine = true)
                         Button(onClick = {
-                            if (apiKey.trim().isNotEmpty()) { saveApiKey(apiKey.trim()); apiKey = ""; status = "تم حفظ المفتاح مشفرًا" }
+                            if (apiKey.trim().isNotEmpty()) { saveApiKey(apiKey.trim()); apiKey = ""; hasApiKey = true; status = "تم حفظ المفتاح مشفرًا" }
                         }, modifier = Modifier.fillMaxWidth()) { Text("حفظ المفتاح") }
-                        Text(if (apiKeySaved) "يوجد مفتاح محفوظ." else "لا يوجد مفتاح محفوظ.", color = if (apiKeySaved) Color(0xFF63E6BE) else Color(0xFFFFC078), fontSize = 12.sp)
+                        Text(if (hasApiKey) "يوجد مفتاح محفوظ." else "لا يوجد مفتاح محفوظ.", color = if (hasApiKey) Color(0xFF63E6BE) else Color(0xFFFFC078), fontSize = 12.sp)
                         Text("لا تضع المفتاح داخل GitHub أو تشاركه مع أي شخص. استخدام Gemini يتطلب اتصال إنترنت وقد يخضع لحدود Google.", color = Color(0xFF91A4B4), fontSize = 12.sp)
+                        Spacer(Modifier.height(18.dp))
+                        Text("GitHub Personal Access Token", color = Color.White, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = githubToken, onValueChange = { githubToken = it }, modifier = Modifier.fillMaxWidth(), label = { Text("GitHub token") }, singleLine = true)
+                        Button(onClick = { if (githubToken.isNotBlank()) { saveGithubToken(githubToken.trim()); githubToken = ""; hasGithubToken = true; status = "تم حفظ GitHub Token مشفرًا" } }, modifier = Modifier.fillMaxWidth()) { Text("حفظ GitHub Token") }
+                        Text(if (hasGithubToken) "يوجد GitHub Token محفوظ." else "لا يوجد GitHub Token محفوظ.", color = if (hasGithubToken) Color(0xFF63E6BE) else Color(0xFFFFC078), fontSize = 12.sp)
+                        Text("للقراءة فقط استخدم صلاحية Metadata وContents: Read-only. لا تمنح صلاحية حذف أو إدارة المستودعات.", color = Color(0xFF91A4B4), fontSize = 11.sp)
                     }
                 }
                 Spacer(Modifier.height(6.dp))
