@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
             DnyrApp(
                 apiKeySaved = secrets.getApiKey().isNotBlank(),
                 saveApiKey = { secrets.saveApiKey(it) },
-                askAi = { prompt, history -> gemini.ask(secrets.getApiKey(), prompt, history) },
+                askAi = { prompt, history -> if (isDeviceCommand(prompt)) runCommand(prompt) else gemini.ask(secrets.getApiKey(), prompt, history) },
                 githubTokenSaved = secrets.getGitHubToken().isNotBlank(),
                 saveGithubToken = { secrets.saveGitHubToken(it) },
                 loadGithubRepos = { github.repositories(secrets.getGitHubToken()) },
@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
                 has(text, "الرئيسية", "الشاشة الرئيسية", "home") -> accessibilityAction("home", "تم الانتقال للشاشة الرئيسية.")
                 has(text, "الإشعارات", "الاشعارات", "notification shade") -> accessibilityAction("notifications", "تم فتح لوحة الإشعارات.")
                 has(text, "الإعدادات السريعة", "الاعدادات السريعة", "quick settings") -> accessibilityAction("quick_settings", "تم فتح الإعدادات السريعة.")
-                has(text, "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps", "اقرأ الشاشة", "اقرا الشاشة", "محتوى الشاشة", "اضغط على", "انقر على", "اختار", "ادخل الحالات", "افتح الحالات") -> accessibilityAction("recents", "تم فتح التطبيقات الأخيرة.")
+                has(text, "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps") -> accessibilityAction("recents", "تم فتح التطبيقات الأخيرة.")
                 has(text, "اقرأ الشاشة", "اقرا الشاشة", "محتوى الشاشة", "اعرض الشاشة") ->
                     com.dnyr.ai.automation.DnyrAccessibilityService.readVisibleScreen()
                 text.startsWith("اضغط على ") || text.startsWith("انقر على ") || text.startsWith("اختار ") -> {
@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
                         com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("التحديثات")
                     if (ok) "تم الضغط على تبويب الحالات/التحديثات." else "مش لاقي تبويب الحالات ظاهرًا. افتح التطبيق أولًا واطلب «اقرأ الشاشة»."
                 }
+                has(text, "الصلاحيات", "إمكانية الوصول", "امكانية الوصول", "accessibility") -> launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "فتحت إعدادات إمكانية الوصول. فعّل خدمة DNYR AI يدويًا ثم ارجع للتطبيق.")
                 has(text, "الإعدادات", "الاعدادات", "settings") -> launch(Intent(Settings.ACTION_SETTINGS), "تم فتح الإعدادات.")
                 has(text, "الواي فاي", "wifi", "wi-fi") -> launch(Intent(Settings.ACTION_WIFI_SETTINGS), "فتحت إعدادات Wi-Fi.")
                 has(text, "البلوتوث", "bluetooth") -> launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "فتحت إعدادات Bluetooth.")
@@ -126,7 +127,7 @@ class MainActivity : ComponentActivity() {
                 has(text, "واتساب", "whatsapp") -> openApp(listOf("com.whatsapp", "com.whatsapp.w4b"), "واتساب")
                 has(text, "تيليجرام", "telegram") -> openApp(listOf("org.telegram.messenger"), "تيليجرام")
                 has(text, "فيسبوك", "facebook") -> openApp(listOf("com.facebook.katana"), "فيسبوك")
-                has(text, "انستجرام", "إنستجرام", "instagram") -> openApp(listOf("com.instagram.android"), "إنستجرام")
+                has(text, "انستا", "انستجرام", "إنستجرام", "instagram") -> openApp(listOf("com.instagram.android"), "إنستجرام")
                 text.startsWith("اتصل ") || text.startsWith("كلم ") -> {
                     val number = raw.substringAfter(' ').trim().replace(" ", "")
                     if (number.isBlank()) "اكتب رقم الهاتف بعد كلمة اتصل."
@@ -144,6 +145,18 @@ class MainActivity : ComponentActivity() {
     private fun accessibilityAction(action: String, success: String): String {
         return if (com.dnyr.ai.automation.DnyrAccessibilityService.perform(action)) success
         else "فعّل خدمة DNYR AI من تبويب الجهاز > إعدادات الصلاحية، ثم جرّب الأمر مرة أخرى."
+    }
+
+    private fun isDeviceCommand(raw: String): Boolean {
+        val value = raw.trim().lowercase(Locale.ROOT)
+        return value.startsWith("افتح ") || value.startsWith("شغل ") || value.startsWith("شغّل ") ||
+            value.startsWith("روح ") || value.startsWith("اذهب ") || value.startsWith("ارجع") ||
+            value.startsWith("رجوع") || value.startsWith("اقرأ الشاشة") || value.startsWith("اقرا الشاشة") ||
+            value.startsWith("محتوى الشاشة") || value.startsWith("اعرض الشاشة") ||
+            value.startsWith("اضغط على ") || value.startsWith("انقر على ") || value.startsWith("اختار ") ||
+            value.startsWith("ابحث عن ") || value.startsWith("دور على ") || value.startsWith("اتصل ") ||
+            value.startsWith("كلم ") || value.startsWith("open ") || value.startsWith("launch ") ||
+            value == "go home" || value == "go back" || value.startsWith("press ")
     }
 
     private fun has(value: String, vararg terms: String) = terms.any(value::contains)
