@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DNYR AI</string>
-    <string name="accessibility_service_description">Optional DNYR AI global navigation bridge. This service does not read screen content, capture text, or perform taps and gestures.</string>
+    <string name="accessibility_service_description">DNYR AI can inspect visible screen labels and click matching controls only when you explicitly request an action. Screen content is processed locally and is not stored or uploaded by the accessibility service.</string>
 </resources>
