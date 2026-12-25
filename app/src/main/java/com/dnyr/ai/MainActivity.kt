@@ -177,7 +177,12 @@ class MainActivity : ComponentActivity() {
                     val target = raw.substringAfter(' ').substringAfter(' ').trim()
                     if (target.isBlank()) "حدد اسم العنصر اللي عايز تضغط عليه."
                     else if (com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText(target)) "ضغطت على «$target»."
-                    else "ملقتش عنصرًا ظاهرًا قابلًا للضغط باسم «$target». اطلب «اقرأ الشاشة» للتأكد من النص الظاهر."                }                has(text, "ادخل الحالات", "افتح الحالات", "الحالات", "التحديثات") -> {                    val ok = com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("الحالات") ||                        com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("التحديثات")                    if (ok) "تم الضغط على تبويب الحالات/التحديثات." else "مش لاقي تبويب الحالات ظاهرًا. افتح التطبيق أولًا واطلب «اقرأ الشاشة»."
+                    else "ملقتش عنصرًا ظاهرًا قابلًا للضغط باسم «$target». اطلب «اقرأ الشاشة» للتأكد من النص الظاهر."
+                }
+                has(text, "ادخل الحالات", "افتح الحالات", "الحالات", "التحديثات") -> {
+                    val ok = com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("الحالات") ||
+                        com.dnyr.ai.automation.DnyrAccessibilityService.clickVisibleText("التحديثات")
+                    if (ok) "تم الضغط على تبويب الحالات/التحديثات." else "مش لاقي تبويب الحالات ظاهرًا. افتح التطبيق أولًا واطلب «اقرأ الشاشة»."
                 }
                 has(text, "الصلاحيات", "إمكانية الوصول", "امكانية الوصول", "accessibility") -> launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), "فتحت إعدادات إمكانية الوصول. فعّل خدمة DNYR AI يدويًا ثم ارجع للتطبيق.")
                 has(text, "الإعدادات", "الاعدادات", "settings") -> launch(Intent(Settings.ACTION_SETTINGS), "تم فتح الإعدادات.")
