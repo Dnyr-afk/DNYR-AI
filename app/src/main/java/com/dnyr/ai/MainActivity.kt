@@ -103,6 +103,13 @@ class MainActivity : ComponentActivity() {
                 has(text, "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps") -> accessibilityAction("recents", "تم فتح التطبيقات الأخيرة.")
                 has(text, "اقرأ الشاشة", "اقرا الشاشة", "محتوى الشاشة", "اعرض الشاشة") ->
                     com.dnyr.ai.automation.DnyrAccessibilityService.readVisibleScreen()
+                has(text, "أول محادثة", "اول محادثة", "أول شات", "اول شات") &&
+                    has(text, "واتساب", "whatsapp", "خش على", "ادخل على", "افتح") -> {
+                    if (com.dnyr.ai.automation.DnyrAccessibilityService.clickFirstWhatsAppConversation())
+                        "تم فتح أول محادثة ظاهرة في قائمة واتساب."
+                    else
+                        "مش قادر أحدد أول محادثة. افتح قائمة الدردشات في واتساب وتأكد إن خدمة DNYR AI مفعّلة من إعدادات إمكانية الوصول."
+                }
                 text.startsWith("اضغط على ") || text.startsWith("انقر على ") || text.startsWith("اختار ") -> {
                     val target = raw.substringAfter(' ').substringAfter(' ').trim()
                     if (target.isBlank()) "حدد اسم العنصر اللي عايز تضغط عليه."
@@ -154,6 +161,8 @@ class MainActivity : ComponentActivity() {
             value.startsWith("رجوع") || value.startsWith("اقرأ الشاشة") || value.startsWith("اقرا الشاشة") ||
             value.startsWith("محتوى الشاشة") || value.startsWith("اعرض الشاشة") || value.startsWith("اديني الصلاحيات") ||
             value.startsWith("اديلك الصلاحيات") || value.startsWith("امنحك الصلاحيات") ||
+            value.startsWith("خش على ") || value.startsWith("خش ") || value.startsWith("ادخل على ") ||
+            value.startsWith("افتح أول ") || value.startsWith("افتح اول ") ||
             value.startsWith("اضغط على ") || value.startsWith("انقر على ") || value.startsWith("اختار ") ||
             value.startsWith("ابحث عن ") || value.startsWith("دور على ") || value.startsWith("اتصل ") ||
             value.startsWith("كلم ") || value.startsWith("open ") || value.startsWith("launch ") ||
