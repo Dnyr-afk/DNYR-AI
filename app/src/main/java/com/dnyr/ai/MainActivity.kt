@@ -169,7 +169,16 @@ class MainActivity : ComponentActivity() {
             value == "go home" || value == "go back" || value.startsWith("press ")
     }
 
-    private fun has(value: String, vararg terms: String) = terms.any(value::contains)
+    private fun normalizeArabic(value: String): String = value.lowercase(Locale.ROOT)
+    .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+    .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+    .replace('ة', 'ه').replace('ى', 'ي')
+    .replace(Regex("\\s+"), " ").trim()
+
+private fun has(value: String, vararg terms: String): Boolean {
+    val normalized = normalizeArabic(value)
+    return terms.any { normalizeArabic(it) in normalized }
+}
     private fun launch(intent: Intent, success: String): String {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try { startActivity(intent); success } catch (_: ActivityNotFoundException) { "مش لاقي تطبيق مناسب لتنفيذ الأمر." }
@@ -505,14 +514,18 @@ private fun isAccessibilityServiceEnabled(context: Context, service: ComponentNa
  * General questions remain in Gemini; no AI-generated text is ever run as a command.
  */
 private fun isDeviceActionRequest(raw: String): Boolean {
-    val q = raw.trim().lowercase(Locale.ROOT)
-    val actionWords = listOf("افتح", "فتح", "شغل", "شغّل", "روح", "اذهب", "اتصل", "كلم", "ابحث عن", "دور على", "مساعدة", "تقدر تعمل ايه", "تقدر تتحكم", "التحكم في الهاتف", "help", "ارجع", "رجوع", "للخلف", "back", "الرئيسية", "home", "الإشعارات", "الاشعارات", "notification shade", "الإعدادات السريعة", "الاعدادات السريعة", "quick settings", "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps")
-    val targets = listOf("الإعدادات", "الاعدادات", "settings", "الواي فاي", "wifi", "wi-fi", "البلوتوث", "bluetooth",
-        "الشاشة", "display", "الصوت", "sound", "البطارية", "battery", "الكاميرا", "camera", "المتصفح", "الإنترنت",
-        "الانترنت", "browser", "يوتيوب", "youtube", "واتساب", "whatsapp", "تيليجرام", "telegram", "فيسبوك",
-        "facebook", "انستجرام", "إنستجرام", "instagram", "ارجع", "رجوع", "للخلف", "back", "الرئيسية", "home",
-        "الإشعارات", "الاشعارات", "notification shade", "الإعدادات السريعة", "الاعدادات السريعة", "quick settings",
-        "التطبيقات الأخيرة", "التطبيقات المفتوحة", "recent apps", "اقرأ الشاشة", "اقرا الشاشة", "محتوى الشاشة", "اضغط على", "انقر على", "اختار", "الحالات", "التحديثات", "تقدر تعمل ايه", "تقدر تتحكم", "التحكم في الهاتف")
-    return actionWords.any(q::contains) && (targets.any(q::contains) || q.startsWith("اتصل ") || q.startsWith("كلم ") ||
-        q.startsWith("ابحث عن ") || q.startsWith("دور على ") || q == "مساعدة" || q == "help")
+    val q = normalizeArabic(raw)
+    val actionPrefixes = listOf(
+        "افتح", "فتح", "شغل", "روح", "اذهب", "خش", "ادخل", "ارجع", "رجوع",
+        "اضغط", "انقر", "اختار", "اقرا الشاشه", "اقرا لي الشاشه", "اعرض الشاشه",
+        "محتوي الشاشه", "اتصل", "كلم", "ابحث عن", "دور علي", "اسحب", "مرر",
+        "افتح الاشعارات", "افتح التطبيقات الاخيره", "go back", "go home", "open ", "launch "
+    )
+    val explicitActions = listOf(
+        "الرئيسيه", "الشاشه الرئيسيه", "الاشعارات", "الاعدادات السريعه",
+        "التطبيقات الاخيره", "التطبيقات المفتوحه", "اقرا الشاشه", "محتوي الشاشه",
+        "اول محادثه", "اول شات", "الحالات", "التحديثات", "مساعده", "help"
+    )
+    return actionPrefixes.any { q.startsWith(it) } ||
+        (explicitActions.any { it in q } && (q.contains("واتساب") || q.contains("whatsapp") || q == "مساعده" || q == "help"))
 }
